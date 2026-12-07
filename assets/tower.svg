@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="38" viewBox="0 0 116 38" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="stone" x1="29" y1="6" x2="72" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8E668F"/>
+      <stop offset=".58" stop-color="#694760"/>
+      <stop offset="1" stop-color="#513449"/>
+    </linearGradient>
+    <linearGradient id="ledge" x1="34" y1="1" x2="78" y2="15" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#AC83A8"/>
+      <stop offset="1" stop-color="#75516E"/>
+    </linearGradient>
+    <linearGradient id="lava" x1="19" y1="25" x2="87" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D17C64" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#AE655A" stop-opacity=".12"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 -1.14) scale(1 1.06)">
+  <path d="M3 11L13 3L36 1.5L64 2.5L91 1.5L107 5L114 13L112 26L102 34L76 36L51 35L32 36.5L12 33L5 27Z"
+        fill="url(#stone)" stroke="#372438" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M4 11L13 3.8L36 2.3L64 3.4L91 2.3L107 5.8L113 13L95 15L75 13L59 15.5L40 13.5L22 15Z" fill="url(#ledge)"/>
+  <path d="M5 12L22 15L18 23L24 35L12 32L6 26Z" fill="#62425F"/>
+  <path d="M22 15L40 13.5L45 22L37 29L32 36L24 35L18 23Z" fill="#8D617F"/>
+  <path d="M40 14L59 15.5L66 25L51 35L32 36L37 29L45 22Z" fill="#78516F"/>
+  <path d="M59 15.5L75 13L81 20L76 36L51 35L66 25Z" fill="#65455E"/>
+  <path d="M75 13L95 15L94 26L86 35L76 36L81 20Z" fill="#78546F"/>
+  <path d="M95 15L113 13L111 25L101 33L86 35L94 26Z" fill="#55394F"/>
+  <path d="M6 25L14 30L33 33L52 32L75 34L101 31L111 25L102 33.5L76 35.5L51 34.5L32 36L12 32.5Z" fill="url(#lava)"/>
+  <path d="M7 10L20 12L34 10L40 13.5M40 13.5L45 22L42 25M59 15.5L63 10L71 6L68 4M95 15L91 11L94 7L104 7M81 20L88 22L94 26M18 23L15 25L16 30"
+        stroke="#50364D" stroke-width=".95" stroke-linecap="round" stroke-linejoin="round" opacity=".72"/>
+  <path d="M15 5L35 3.5L49 4M24 13L35 12M48 20L55 19M83 16L91 17M98 10L107 11M29 22L27 25M72 28L69 31"
+        stroke="#D4A1AE" stroke-width="1" stroke-linecap="round" opacity=".38"/>
+  <path d="M20 20L25 17L29 18L25 21ZM47 28L53 24L58 25L52 28ZM78 8L86 6L90 8L84 10ZM98 26L104 21L106 22L103 26Z"
+        fill="#A8798C" opacity=".32"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="156" viewBox="0 0 180 156" fill="none">
+  <!-- A small recess carved into rock, without beams or exterior equipment. -->
+  <path d="M10 137L16 64L30 35L58 21L87 13L119 22L147 43L162 82L169 138L139 148L32 149Z" fill="#4C365F"/>
+  <path d="M16 64L30 35L58 21L87 13L119 22L147 43L136 56L112 42L83 35L53 44L33 71Z" fill="#5B416F"/>
+  <path d="M136 56L147 43L162 82L169 138L145 135L137 86Z" fill="#382A4B"/>
+  <path d="M31 136L34 79Q39 35 83 32Q130 37 142 81L149 136Z" fill="#291F39"/>
+  <path d="M52 136L57 85Q60 57 86 55Q116 58 122 89L128 136Z" fill="#211B30"/>
+  <path d="M74 135L78 98Q79 80 92 79Q106 81 108 99L113 135Z" fill="#161525"/>
+  <path d="M33 133L85 108H103L148 135Z" fill="#32243F"/>
+  <path d="M38 131L83 109M143 133L104 110M66 126L119 127M76 118L111 119" stroke="#64506F" stroke-opacity=".32" stroke-width="2"/>
+  <path d="M33 73L39 55L56 45M111 42L126 52L134 70" stroke="#735582" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+  <path d="M24 96L29 90L34 99M148 110L154 117L151 129" stroke="#32253F" stroke-width="2" stroke-linecap="round"/>
+</svg>

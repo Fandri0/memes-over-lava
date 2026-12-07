@@ -1,0 +1,88 @@
+.cave-life {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.cave-bat {
+  position: absolute;
+  display: block;
+  width: 52px;
+  height: 28px;
+  color: #1e1630;
+  opacity: .58;
+  filter: drop-shadow(0 1px 0 #78608280);
+  animation: cave-bat-flight 11s ease-in-out infinite;
+  will-change: transform;
+}
+.cave-bat svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cave-bat-wing {
+  fill: #1e1630;
+  stroke: #786082;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  transform-box: view-box;
+}
+.cave-bat-wing-left { transform-origin: 46px 22px; animation: cave-bat-flap-left 190ms ease-in-out infinite alternate; }
+.cave-bat-wing-right { transform-origin: 46px 22px; animation: cave-bat-flap-left 190ms ease-in-out infinite alternate; }
+.cave-bat-body { fill: #1e1630; stroke: #786082; stroke-width: 1.4; }
+.cave-bat-ear { fill: #1e1630; stroke: #786082; stroke-width: 1.5; stroke-linejoin: round; }
+.cave-bat-eye { fill: #eee2c5; }
+.cave-bat-muzzle { fill: none; stroke: #786082; stroke-width: 1; stroke-linecap: round; }
+.cave-bat-flyer-one { top: 22%; left: 12%; animation-duration: 12s; animation-name: cave-bat-route-one; }
+.cave-bat-flyer-two { top: 27%; right: 12%; width: 46px; height: 25px; animation-duration: 14s; animation-name: cave-bat-route-two; animation-delay: -5s; }
+.cave-bat-flyer-three { top: 39%; left: 24%; width: 42px; height: 23px; animation-duration: 10s; animation-name: cave-bat-route-three; animation-delay: -3s; }
+.cave-bat-hanging { width: 30px; height: 16px; opacity: .64; animation: none; transform: rotate(180deg); }
+.cave-bat-hanging-left { top: 9%; left: 7%; }
+.cave-bat-hanging-right { top: 11%; right: 7%; width: 26px; height: 14px; }
+.cave-bat-hanging .cave-bat-wing-left { animation: none; transform: rotate(-12deg); }
+.cave-bat-hanging .cave-bat-wing-right { animation: none; transform: rotate(12deg); }
+.cave-life--stopped .cave-bat { animation-play-state: paused; }
+.cave-life--stopped .cave-bat-wing { animation-play-state: paused; }
+
+@keyframes cave-bat-flap-left {
+  from { transform: rotate(-13deg) scaleY(.78); }
+  to { transform: rotate(9deg) scaleY(1.05); }
+}
+@keyframes cave-bat-flap-right {
+  from { transform: rotate(13deg) scaleY(.78); }
+  to { transform: rotate(-9deg) scaleY(1.05); }
+}
+@keyframes cave-bat-route-one {
+  0%, 100% { transform: translate(0, 0) rotate(-5deg); }
+  28% { transform: translate(6vw, 2vh) rotate(4deg); }
+  61% { transform: translate(9vw, 6vh) rotate(-2deg); }
+  82% { transform: translate(3vw, 4vh) rotate(5deg); }
+}
+@keyframes cave-bat-route-two {
+  0%, 100% { transform: translate(0, 0) rotate(4deg); }
+  34% { transform: translate(-7vw, 3vh) rotate(-3deg); }
+  67% { transform: translate(-9vw, 6vh) rotate(5deg); }
+}
+@keyframes cave-bat-route-three {
+  0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+  30% { transform: translate(7vw, -2vh) rotate(5deg); }
+  64% { transform: translate(9vw, 1vh) rotate(-5deg); }
+}
+
+@media (max-width: 600px) {
+  .cave-bat { width: 34px; height: 19px; }
+  .cave-bat-flyer-one { top: 19%; left: 10%; }
+  .cave-bat-flyer-two { top: 12%; right: 8%; width: 30px; height: 17px; }
+  .cave-bat-flyer-three { display: none; }
+  .cave-bat-hanging { width: 22px; height: 12px; }
+  .cave-bat-hanging-left { top: 9%; left: 6%; }
+  .cave-bat-hanging-right { top: 10%; right: 6%; width: 20px; height: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cave-bat-flyer { display: none; }
+  .cave-bat, .cave-bat-wing { animation: none !important; will-change: auto; }
+}
+
+body.paused .cave-bat, body.paused .cave-bat-wing {
+  animation-play-state: paused;
+}
+
+

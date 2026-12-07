@@ -1,0 +1,8 @@
+{
+  "name": "memes-over-lava",
+  "version": "0.1.0",
+  "description": "Мемы над лавой — этап 1: адаптивный интерфейс и медиа-заглушки",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.js", "check": "node --check server.js && node --check src/game.js" }
+}

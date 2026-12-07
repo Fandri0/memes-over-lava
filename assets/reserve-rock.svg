@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="180" viewBox="0 0 128 180" fill="none">
+  <!-- A carved recess in the cave wall; the live readout is HTML above it. -->
+  <path d="M22 8L96 0L119 22L128 129L112 164L29 180L6 154L0 44Z" fill="#4C375F"/>
+  <path d="M22 8L96 0L119 22L103 34L24 36L0 44Z" fill="#715384"/>
+  <path d="M0 44L24 36L22 141L6 154Z" fill="#5A416F"/>
+  <path d="M103 34L119 22L128 129L108 145Z" fill="#342643"/>
+  <path d="M6 154L22 141L108 145L112 164L29 180Z" fill="#5B3D61"/>
+  <path d="M29 180L40 160L112 164Z" fill="#714A65"/>
+  <path d="M20 32L105 28L112 145L23 150L16 139Z" fill="#271C36"/>
+  <rect x="22" y="33" width="84" height="113" rx="8" fill="#161725" stroke="#24192F" stroke-width="6"/>
+  <path d="M26 139V42Q26 37 31 37H98" stroke="#0E101B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M30 143H97Q102 143 102 138V42" stroke="#796080" stroke-width="2" stroke-linecap="round"/>
+  <path d="M30 41H98V76L30 56Z" fill="#C5D0E8" fill-opacity=".035"/>
+  <path d="M18 19L28 23L22 31M112 71L119 80L116 99M17 159L29 154L37 157" stroke="#34253F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M37 14L83 9M36 164L70 166" stroke="#91719D" stroke-opacity=".4" stroke-width="2" stroke-linecap="round"/>
+</svg>

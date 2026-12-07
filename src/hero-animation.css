@@ -1,0 +1,77 @@
+.hero .cat-eyes {
+  transform-box: view-box;
+  transform-origin: 80px 65px;
+}
+.hero .cat-tongue {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 80px 86.5px;
+}
+.hero .cat-front-paw {
+  transform-box: view-box;
+  transform-origin: 96px 134px;
+}
+.hero .cat-groom-arm { opacity: 0; transform-box: view-box; transform-origin: 100px 117px; }
+.hero.cat-grooming .cat-groom-arm { animation: cat-arm-lift 2700ms ease-in-out both; }
+@keyframes cat-arm-lift {
+  0%, 100% { opacity: 0; transform: scale(.2); }
+  16% { opacity: .4; transform: scale(.45); }
+  32%, 82% { opacity: 1; transform: scale(1); }
+  90% { opacity: .5; transform: scale(.6); }
+}
+.hero.cat-blinking .cat-eyes { animation: cat-blink 180ms ease-in-out both; }
+.hero.cat-face-licking .cat-tongue { animation: cat-tongue-lick 560ms ease-in-out 2 both; }
+.hero.cat-grooming .cat-front-paw { animation: cat-paw-groom 2700ms cubic-bezier(.36, 0, .24, 1) both; }
+.hero.cat-grooming .cat-tongue { animation: cat-tongue-lick 430ms ease-in-out 3 both; animation-delay: 850ms; }
+
+@keyframes cat-blink {
+  0%, 28%, 100% { transform: scaleY(1); }
+  42%, 62% { transform: scaleY(.06); }
+}
+@keyframes cat-tongue-lick {
+  0%, 100% { opacity: 0; transform: scaleY(.15); }
+  28%, 55% { opacity: 1; transform: scaleY(1) translateY(0); }
+  72% { opacity: .8; transform: scaleY(.55); }
+}
+@keyframes cat-paw-groom {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  16% { transform: translate(-4px, -14px) rotate(-9deg); }
+  32%, 82% { transform: translate(-16px, -40px) rotate(-18deg); }
+  90% { transform: translate(-9px, -20px) rotate(-10deg); }
+}
+
+body.paused .hero .cat-eyes,
+body.paused .hero .cat-tongue,
+body.paused .hero .cat-front-paw {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero .cat-groom-arm,
+  .hero .cat-head,
+  .hero .cat-eyes,
+  .hero .cat-tongue,
+  .hero .cat-front-paw {
+    animation: none !important;
+  }
+  .hero .cat-tongue { opacity: 0; }
+  .hero .cat-front-paw { transform: none; }
+}
+.hero .cat-head { transform-box: view-box; transform-origin: 80px 75px; }
+.hero.cat-grooming .cat-head { animation: cat-head-groom-tilt 2700ms ease-in-out both; }
+.hero.cat-face-licking .cat-head { animation: cat-head-lick-tilt 1120ms ease-in-out both; }
+.hero.cat-motion-paused .cat-eyes,
+.hero.cat-motion-paused .cat-groom-arm,
+.hero.cat-motion-paused .cat-tongue,
+.hero.cat-motion-paused .cat-front-paw,
+.hero.cat-motion-paused .cat-head { animation-play-state: paused; }
+@keyframes cat-head-groom-tilt {
+  0%, 100% { transform: rotate(0); }
+  32%, 82% { transform: rotate(-3deg); }
+  90% { transform: rotate(-2deg); }
+}
+@keyframes cat-head-lick-tilt {
+  0%, 100% { transform: rotate(0); }
+  34%, 70% { transform: rotate(-2deg); }
+}
+

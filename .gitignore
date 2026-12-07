@@ -1,0 +1,11 @@
+node_modules/
+.tools/
+visualizations/
+preview-*.jpg
+preview-*.png
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
