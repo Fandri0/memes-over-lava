@@ -1,0 +1,47 @@
+.layout.journey-ready { background-image: none; }
+.journey-background {
+  position: absolute;
+  inset: -48px;
+  width: calc(100% + 96px);
+  height: calc(100% + 96px);
+  z-index: -1;
+  pointer-events: none;
+}
+.is-ascending .controls { pointer-events: none; }
+.is-ascending .cave-life { visibility: hidden; }
+.layout.is-ascending .tower-wrap { animation: journey-lift 900ms ease-in-out; }
+@keyframes journey-lift {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  45% { transform: translateX(-50%) translateY(-18px); }
+}
+.victory-panel {
+  position: absolute;
+  z-index: 5;
+  top: max(80px, 16%);
+  left: 50%;
+  width: min(90%, 380px);
+  padding: 18px 22px;
+  border: var(--outline);
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow: 0 5px 0 var(--cream-shadow);
+  text-align: center;
+  transform: translateX(-50%);
+}
+.victory-panel h2 { margin: 0 0 8px; font-size: 24px; }
+.victory-panel p { margin: 0 0 14px; }
+.victory-panel .resume-btn { width: 100%; }
+.layout.is-won .controls, .layout.is-won .tower, .layout.is-won .lava-layer,
+.layout.is-won .lava-fx, .layout.is-won .cave-life, .layout.is-won .lava-footer,
+.layout.is-won .pause-btn, .layout.is-won::before { display: none; }
+.layout.is-won .playfield { position: static; }
+.layout.is-won .tower-wrap { top: 76%; }
+@media (max-height: 500px) {
+  .victory-panel { top: 55px; padding: 10px 16px; }
+  .victory-panel h2 { font-size: 20px; }
+  .victory-panel p { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layout.is-ascending .tower-wrap { animation: none; }
+}

@@ -1,0 +1,8 @@
+.tower-wrap {
+  margin-top: clamp(26px, 8dvh, 68px);
+  transition: translate 420ms cubic-bezier(.22, 1, .36, 1);
+}
+.layout.resetting-lava .tower-wrap { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tower-wrap { transition: none; }
+}

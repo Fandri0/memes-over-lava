@@ -57,7 +57,7 @@ export function installLavaEffects(root) {
     const rootTop = root.getBoundingClientRect().top;
     const lavaRect = lavaImage?.getBoundingClientRect?.();
     surfaceY = lavaRect?.height
-      ? Math.max(0, Math.min(height, lavaRect.top - rootTop + lavaRect.height * 0.18))
+      ? lavaRect.top - rootTop + lavaRect.height * 0.18
       : height;
   }
 

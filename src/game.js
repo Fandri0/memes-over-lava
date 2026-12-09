@@ -2,6 +2,8 @@ import { installLavaEffects } from './lava-fx.js';
 import { installCaveLife } from './cave-life.js';
 import { installHeroAnimation } from './hero-animation.js';
 import { createRoundGenerator } from './meme-rounds.js';
+import { createJourney, stageForRound, STAGES } from './journey.js';
+import { createTowerMotion } from './tower-motion.js';
 
 const playButton = document.querySelector('#play');
 const replayButton = document.querySelector('#replay');
@@ -11,7 +13,6 @@ const pauseButton = document.querySelector('#pause');
 const answers = [...document.querySelectorAll('.answer')];
 const status = document.querySelector('#game-status');
 const feedback = document.querySelector('#feedback');
-const nextButton = document.querySelector('#next-level');
 const levelLabel = document.querySelector('#level');
 const scoreLabel = document.querySelector('#score');
 const recordLabel = document.querySelector('#record');
@@ -34,10 +35,16 @@ let paused = false;
 let resumePlayback = false;
 let previousFocus;
 let frame = null;
+let autoNextFrame = null;
+let nextRoundAt = 0;
+const ROUND_RESULT_DELAY = 1400;
 let duration = durationFallback;
 const hero = document.querySelector('.hero');
 const lavaLayer = document.querySelector('.lava-layer');
 const audio = new Audio();
+audio.id = 'meme-audio';
+audio.hidden = true;
+document.body.append(audio);
 audio.preload = 'metadata';
 
 const bars = Array.from({ length: 48 }, (_, i) => {
@@ -53,7 +60,6 @@ answers.forEach(button => { button.setAttribute('aria-pressed', 'false'); button
 playButton.disabled = true;
 replayButton.disabled = true;
 pauseButton.disabled = true;
-nextButton.hidden = true;
 
 function formatTime(seconds) {
   const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
@@ -115,7 +121,8 @@ audio.addEventListener('ended', () => { if (frame !== null) cancelAnimationFrame
 audio.addEventListener('error', () => { if (gameState === 'playing') status.textContent = 'Не удалось загрузить звук. Попробуй нажать «Повторить».'; });
 
 function renderRound() {
-  if (gameState !== 'playing') return;
+  if (gameState !== 'playing' || level >= allMemes.length) return;
+  cancelAutoAdvance();
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
   resumePlayback = false;
@@ -126,11 +133,9 @@ function renderRound() {
   audio.pause();
   audio.src = `/${currentRound.target.audio.replace(/^\//, '')}`;
   audio.load();
-  levelLabel.textContent = `Уровень ${level}`;
+  levelLabel.textContent = `Мем ${level} / ${allMemes.length} · ${STAGES[stageForRound(level, allMemes.length)].title}`;
   feedback.textContent = '';
   feedback.className = 'game-feedback';
-  nextButton.hidden = true;
-  nextButton.disabled = true;
   answers.forEach((button, index) => {
     const meme = currentRound.choices[index];
     const art = button.querySelector('.answer-art');
@@ -172,29 +177,76 @@ function selectAnswer(button) {
   if (isCorrect) {
     score += 1;
     scoreLabel.textContent = String(score);
-    feedback.textContent = `Верно! Это «${currentRound.target.title}».`;
+    towerMotion.setScore(score);
+    feedback.textContent = `Верно! Это «${currentRound.target.title}». Башня +1 блок.`;
     feedback.classList.add('is-correct');
     if (score > getRecord()) saveRecord(score);
   } else {
     mistakes += 1;
-    layout.style.setProperty('--lava-rise', `${mistakes * 7}dvh`);
     feedback.textContent = `Неверно. Правильный ответ: «${currentRound.target.title}». Лава поднялась!`;
     feedback.classList.add('is-wrong');
-    collisionPending = true;
-    pauseButton.disabled = true;
-    collisionDeadline = performance.now() + 780;
-    nextButton.disabled = true;
-    if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
-    scheduleCollisionCheck();
   }
-  nextButton.hidden = false;
-  if (isCorrect) nextButton.disabled = false;
+  updateWorldPosition();
+  collisionPending = true;
+  pauseButton.disabled = true;
+  collisionDeadline = performance.now() + 780;
+  if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
+  scheduleCollisionCheck();
   playButton.disabled = true;
   replayButton.disabled = true;
-  nextButton.focus();
+  queueAutoAdvance();
 }
 answers.forEach(button => button.addEventListener('click', () => selectAnswer(button)));
-nextButton.addEventListener('click', () => { if (!paused && answered && gameState === 'playing' && !collisionPending) renderRound(); });
+
+function cancelAutoAdvance() {
+  if (autoNextFrame !== null) cancelAnimationFrame(autoNextFrame);
+  autoNextFrame = null;
+}
+
+function queueAutoAdvance(delay = ROUND_RESULT_DELAY) {
+  cancelAutoAdvance();
+  if (!answered || gameState !== 'playing' || paused || document.hidden) return;
+  nextRoundAt = performance.now() + delay;
+  function tickAutoAdvance() {
+    autoNextFrame = null;
+    if (!answered || gameState !== 'playing' || paused || document.hidden) return;
+    if (collisionPending || performance.now() < nextRoundAt) {
+      autoNextFrame = requestAnimationFrame(tickAutoAdvance);
+      return;
+    }
+    void advanceRound();
+  }
+  autoNextFrame = requestAnimationFrame(tickAutoAdvance);
+}
+
+async function advanceRound() {
+  if (paused || !answered || gameState !== 'playing' || collisionPending) return;
+  cancelAutoAdvance();
+  const finished = level >= allMemes.length;
+  const stage = finished ? 3 : stageForRound(level + 1, allMemes.length);
+  const previousStage = stageForRound(level, allMemes.length);
+  if (!finished && stage === previousStage) { renderRound(); return; }
+  gameState = 'ascending';
+  stopPlayer();
+  resumePlayback = false;
+  pauseButton.disabled = true;
+  status.textContent = finished ? 'Последний рывок — на свободу!' : `Поднимаемся: ${STAGES[stage].title.toLowerCase()}…`;
+  try {
+    await journey.transitionTo(stage);
+    if (finished) showVictory();
+    else {
+      gameState = 'playing';
+      renderRound();
+      if (score + mistakes > 0) scheduleCollisionCheck();
+    }
+  } catch {
+    gameState = 'playing';
+    pauseButton.disabled = false;
+    status.textContent = 'Не удалось загрузить следующий фон. Повторяем через несколько секунд…';
+    queueAutoAdvance(3000);
+    if (score + mistakes > 0) scheduleCollisionCheck();
+  }
+}
 
 function getRecord() {
   try { return Number(localStorage.getItem('meme-over-lava-record')) || 0; } catch { return 0; }
@@ -211,6 +263,14 @@ overlay.innerHTML = '<section class="pause-dialog" role="dialog" aria-modal="tru
 document.body.append(overlay);
 const resumeButton = overlay.querySelector('.resume-btn');
 const layout = document.querySelector('.layout');
+const journey = createJourney(layout);
+const towerMotion = createTowerMotion(layout, updateWorldPosition);
+function updateWorldPosition() {
+  const { blockHeight, cameraOffset } = towerMotion.getMetrics();
+  const lavaRise = (score + mistakes) * blockHeight * .55 - cameraOffset;
+  layout.style.setProperty('--lava-rise', `${lavaRise}px`);
+  journey.setCameraOffset(cameraOffset);
+}
 installLavaEffects(layout);
 installCaveLife(layout);
 heroAnimationHandle = installHeroAnimation(hero);
@@ -222,6 +282,7 @@ function setPaused(value) {
   overlay.classList.toggle('hidden', !paused);
   layout.inert = paused;
   if (paused) {
+    cancelAutoAdvance();
     resumePlayback = !audio.paused;
     stopPlayer();
     resumeButton.focus();
@@ -229,7 +290,8 @@ function setPaused(value) {
     previousFocus?.focus();
     if (resumePlayback && !answered) startPlayer();
     resumePlayback = false;
-    if (gameReady && mistakes > 0) scheduleCollisionCheck();
+    if (gameReady && score + mistakes > 0) scheduleCollisionCheck();
+    if (answered) queueAutoAdvance();
   }
 }
 pauseButton.addEventListener('click', () => setPaused(true));
@@ -246,6 +308,8 @@ document.addEventListener('keydown', event => {
   if (event.code === 'Space' && !event.target.closest('button,a')) { event.preventDefault(); togglePlayer(); }
 });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelAutoAdvance();
+  else if (answered) queueAutoAdvance();
   if (document.hidden && !paused && !audio.paused && gameState === 'playing') setPaused(true);
   if (!document.hidden && collisionPending && gameState === 'playing') scheduleCollisionCheck();
 });
@@ -257,7 +321,11 @@ function scheduleCollisionCheck() {
 
 function checkCollision() {
   collisionFrame = null;
-  if (!gameReady || gameState !== 'playing' || paused || mistakes === 0) return;
+  if (!gameReady || gameState !== 'playing' || paused || score + mistakes === 0) return;
+  if (collisionPending && performance.now() < collisionDeadline) {
+    collisionFrame = requestAnimationFrame(checkCollision);
+    return;
+  }
   const lavaRect = document.querySelector('.lava-art').getBoundingClientRect();
   const surfaceY = lavaRect.top + lavaRect.height * 0.18;
   const heroBottom = hero.getBoundingClientRect().bottom - 6;
@@ -265,26 +333,18 @@ function checkCollision() {
     beginMelting();
     return;
   }
-  if (collisionPending && performance.now() < collisionDeadline) {
-    collisionFrame = requestAnimationFrame(checkCollision);
-    return;
-  }
   if (collisionPending) {
     collisionPending = false;
-    if (answered) {
-      nextButton.disabled = false;
-      nextButton.focus();
-    }
     pauseButton.disabled = false;
   }
 }
 
 window.addEventListener('resize', () => {
-  if (gameState !== 'playing' || paused || !gameReady || mistakes === 0) return;
+  if (gameState !== 'playing' || paused || !gameReady || score + mistakes === 0) return;
   scheduleCollisionCheck();
 }, { passive: true });
 lavaLayer.addEventListener('transitionend', event => {
-  if (event.propertyName === 'height' && gameState === 'playing' && mistakes > 0) scheduleCollisionCheck();
+  if (event.propertyName === 'height' && gameState === 'playing' && score + mistakes > 0) scheduleCollisionCheck();
 });
 
 const gameOverOverlay = document.createElement('div');
@@ -292,6 +352,29 @@ gameOverOverlay.className = 'pause-overlay hidden game-over-overlay';
 gameOverOverlay.innerHTML = '<section class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="game-over-title" aria-describedby="game-over-message"><div class="pause-mark game-over-mark" aria-hidden="true">!</div><h2 id="game-over-title">Игра проиграна</h2><p id="game-over-message">Лава добралась до котёнка</p><p class="game-over-score">Угадано: <b id="game-over-score">0</b></p><button class="resume-btn" id="restart-game">Играть снова</button></section>';
 document.body.append(gameOverOverlay);
 const restartButton = gameOverOverlay.querySelector('#restart-game');
+
+const victoryPanel = document.createElement('section');
+victoryPanel.className = 'victory-panel';
+victoryPanel.hidden = true;
+victoryPanel.setAttribute('aria-labelledby', 'victory-title');
+victoryPanel.innerHTML = '<h2 id="victory-title">Котик на свободе!</h2><p id="victory-score"></p><button class="resume-btn" id="play-again">Ещё один забег</button>';
+layout.append(victoryPanel);
+const playAgainButton = victoryPanel.querySelector('#play-again');
+playAgainButton.addEventListener('click', restartGame);
+
+function showVictory() {
+  cancelAutoAdvance();
+  gameState = 'won';
+  collisionPending = false;
+  if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
+  collisionFrame = null;
+  layout.classList.add('is-won');
+  levelLabel.textContent = `${allMemes.length} / ${allMemes.length} · Свобода!`;
+  victoryPanel.querySelector('#victory-score').textContent = `Все ${allMemes.length} мемов пройдены. Угадано: ${score} из ${allMemes.length}.`;
+  victoryPanel.hidden = false;
+  status.textContent = '';
+  playAgainButton.focus();
+}
 
 gameOverOverlay.addEventListener('keydown', event => {
   if (event.key === 'Tab') {
@@ -302,6 +385,7 @@ gameOverOverlay.addEventListener('keydown', event => {
 
 function beginMelting() {
   if (gameState !== 'playing') return;
+  cancelAutoAdvance();
   gameState = 'melting';
   collisionPending = false;
   if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
@@ -315,8 +399,6 @@ function beginMelting() {
   layout.inert = false;
   heroAnimationHandle?.destroy();
   heroAnimationHandle = null;
-  nextButton.hidden = true;
-  nextButton.disabled = true;
   answers.forEach(button => { button.disabled = true; });
   playButton.disabled = true;
   replayButton.disabled = true;
@@ -343,9 +425,26 @@ hero.addEventListener('animationend', event => {
   if (event.animationName === 'cat-melt') showGameOver();
 });
 
-function restartGame() {
-  if (gameState !== 'lost') return;
+async function restartGame() {
+  if (gameState !== 'lost' && gameState !== 'won') return;
+  cancelAutoAdvance();
+  const previousState = gameState;
+  gameState = 'restarting';
+  restartButton.disabled = true;
+  playAgainButton.disabled = true;
+  try { await journey.reset(); }
+  catch {
+    gameState = previousState;
+    restartButton.disabled = false;
+    playAgainButton.disabled = false;
+    status.textContent = 'Не удалось загрузить фон. Попробуй начать ещё раз.';
+    return;
+  }
+  restartButton.disabled = false;
+  playAgainButton.disabled = false;
   gameState = 'playing';
+  layout.classList.remove('is-won');
+  victoryPanel.hidden = true;
   collisionPending = false;
   collisionDeadline = 0;
   if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
@@ -365,6 +464,7 @@ function restartGame() {
   answered = false;
   scoreLabel.textContent = '0';
   layout.classList.add('resetting-lava');
+  towerMotion.reset();
   layout.style.removeProperty('--lava-rise');
   void lavaLayer.offsetHeight;
   hero.classList.remove('hero-melting', 'hero-melted');
@@ -385,6 +485,7 @@ async function init() {
     const memes = await response.json();
     allMemes = memes;
     roundGenerator = createRoundGenerator(allMemes);
+    await journey.init();
     gameReady = true;
     renderRound();
   } catch {
