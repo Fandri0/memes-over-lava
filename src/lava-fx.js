@@ -53,6 +53,14 @@ export function installLavaEffects(root) {
     return Boolean(doc.hidden || root.inert || root.hasAttribute?.('inert'));
   }
 
+  function updateSurface() {
+    const rootTop = root.getBoundingClientRect().top;
+    const lavaRect = lavaImage?.getBoundingClientRect?.();
+    surfaceY = lavaRect?.height
+      ? Math.max(0, Math.min(height, lavaRect.top - rootTop + lavaRect.height * 0.18))
+      : height;
+  }
+
   function updateSize() {
     if (disposed) return;
 
@@ -73,11 +81,7 @@ export function installLavaEffects(root) {
     canvas.height = Math.round(height * dpr);
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const rootTop = rootRect.top;
-    const lavaRect = lavaImage?.getBoundingClientRect?.();
-    surfaceY = lavaRect?.height
-      ? Math.max(0, Math.min(height, lavaRect.top - rootTop + lavaRect.height * 0.18))
-      : height;
+    updateSurface();
 
     particles.length = 0;
     sparkClock = 0;
@@ -304,6 +308,7 @@ export function installLavaEffects(root) {
   function tick(time) {
     frameId = 0;
     if (!canAnimate()) return;
+    updateSurface();
 
     const dt = previousTime ? Math.min(0.05, Math.max(0, (time - previousTime) / 1000)) : 0;
     previousTime = time;

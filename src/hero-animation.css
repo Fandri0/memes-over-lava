@@ -75,3 +75,31 @@ body.paused .hero .cat-front-paw {
   34%, 70% { transform: rotate(-2deg); }
 }
 
+
+
+.hero.hero-melting {
+  z-index: 4;
+  transform-origin: center bottom;
+  animation: cat-melt 1400ms cubic-bezier(.58, 0, .85, .42) forwards;
+}
+.hero.hero-melted { opacity: 0; pointer-events: none; }
+@keyframes cat-melt {
+  0% { opacity: 1; filter: drop-shadow(0 2px 3px #24142480); transform: translateX(-50%) scale(1, 1); }
+  24% { filter: drop-shadow(0 0 12px #ff9a32) sepia(.35) saturate(1.5); transform: translateX(-50%) scale(1.08, .92); }
+  58% { filter: drop-shadow(0 0 20px #ff731f) sepia(.7) saturate(2); transform: translateX(-50%) translateY(10px) scale(1.34, .48); }
+  82% { opacity: .8; filter: drop-shadow(0 0 16px #ff731f) sepia(.8) saturate(2); transform: translateX(-50%) translateY(35px) scale(1.5, .28); }
+  100% { opacity: 0; filter: drop-shadow(0 0 8px #ff731f); transform: translateX(-50%) translateY(105%) scale(1.7, .12); }
+}
+.game-over-mark { color: #fff; background: #e56725; font-size: 30px; font-weight: 900; }
+.game-over-score { margin-bottom: 18px !important; font-size: 16px !important; }
+.game-over-overlay { z-index: 30; }
+.game-over-overlay .pause-dialog { animation: game-over-appear 220ms ease-out both; }
+@keyframes game-over-appear { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero.hero-melting { animation: cat-melt-reduced 150ms ease-out forwards; }
+  @keyframes cat-melt-reduced {
+    from { opacity: 1; transform: translateX(-50%); }
+    to { opacity: 0; transform: translateX(-50%) translateY(28px) scale(.95, .7); }
+  }
+  .game-over-overlay .pause-dialog { animation: none; }
+}
