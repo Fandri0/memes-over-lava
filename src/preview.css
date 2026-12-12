@@ -1,0 +1,79 @@
+.preview-tools {
+  position: fixed;
+  z-index: 40;
+  top: 76px;
+  left: max(8px, env(safe-area-inset-left));
+  display: grid;
+  width: 138px;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  color: var(--ink);
+  background: #fff8efed;
+  box-shadow: 0 3px 0 var(--cream-shadow);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.preview-tools__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.preview-tools__status {
+  margin: -2px 0 1px;
+  color: #71647a;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.preview-tools__actions { display: grid; gap: 4px; }
+.preview-tools button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  color: #fff;
+  background: var(--lilac);
+  box-shadow: 0 2px 0 var(--ink);
+  font: inherit;
+  font-weight: 850;
+  text-align: center;
+  cursor: pointer;
+}
+.preview-tools button:hover { background: #6539c9; }
+.preview-tools button:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--ink); }
+.preview-tools button:disabled { cursor: wait; opacity: .55; }
+.preview-tools button[data-preview-restart] { color: var(--ink); background: #efe5ff; }
+.preview-tools button[data-preview-restart]:hover { background: #e3d4ff; }
+.preview-mode .preview-tools { animation: preview-tools-appear 180ms ease-out both; }
+@keyframes preview-tools-appear {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .preview-tools {
+    top: 54px;
+    left: max(6px, env(safe-area-inset-left));
+    width: 116px;
+    gap: 5px;
+    padding: 6px;
+    font-size: 10px;
+  }
+  .preview-tools__title { font-size: 10px; }
+  .preview-tools__status { font-size: 9px; }
+  .preview-tools button { min-height: 30px; padding: 3px 6px; }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .preview-tools { top: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-mode .preview-tools { animation: none; }
+}

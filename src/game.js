@@ -4,6 +4,7 @@ import { installHeroAnimation } from './hero-animation.js';
 import { createRoundGenerator } from './meme-rounds.js';
 import { createJourney, stageForRound, STAGES } from './journey.js';
 import { createTowerMotion } from './tower-motion.js';
+import { installPreviewMode } from './preview.js';
 
 const playButton = document.querySelector('#play');
 const replayButton = document.querySelector('#replay');
@@ -26,6 +27,9 @@ let collisionDeadline = 0;
 let collisionFrame = null;
 let meltFallbackTimer = null;
 let heroAnimationHandle;
+let previewHandle = null;
+let previewMode = false;
+let previewRepositioning = false;
 let currentRound;
 let level = 0;
 let score = 0;
@@ -128,6 +132,7 @@ function renderRound() {
   resumePlayback = false;
   currentRound = roundGenerator();
   level += 1;
+  journey.setRound(level, allMemes.length);
   answered = false;
   duration = currentRound.target.duration;
   audio.pause();
@@ -144,7 +149,9 @@ function renderRound() {
       image = document.createElement('img');
       art.replaceChildren(image);
     }
-    image.src = `/${meme.image.replace(/^\//, '')}`;
+    const imagePath = `/${meme.image.replace(/^\//, '')}`;
+    image.src = imagePath;
+    art.style.setProperty('--meme-image', `url(${JSON.stringify(imagePath)})`);
     image.alt = '';
     button.setAttribute('aria-label', meme.title);
     button.dataset.memeId = meme.id;
@@ -157,7 +164,8 @@ function renderRound() {
   pauseButton.disabled = false;
   status.textContent = '';
   paintPlayer();
-  playButton.focus();
+  if (!previewMode) playButton.focus();
+  previewHandle?.refresh();
 }
 
 function selectAnswer(button) {
@@ -267,8 +275,10 @@ const journey = createJourney(layout);
 const towerMotion = createTowerMotion(layout, updateWorldPosition);
 function updateWorldPosition() {
   const { blockHeight, cameraOffset } = towerMotion.getMetrics();
-  const lavaRise = (score + mistakes) * blockHeight * .55 - cameraOffset;
-  layout.style.setProperty('--lava-rise', `${lavaRise}px`);
+  if (!previewRepositioning) {
+    const lavaRise = (score + mistakes) * blockHeight * .55 - cameraOffset;
+    layout.style.setProperty('--lava-rise', `${lavaRise}px`);
+  }
   journey.setCameraOffset(cameraOffset);
 }
 installLavaEffects(layout);
@@ -321,7 +331,7 @@ function scheduleCollisionCheck() {
 
 function checkCollision() {
   collisionFrame = null;
-  if (!gameReady || gameState !== 'playing' || paused || score + mistakes === 0) return;
+  if (!gameReady || previewMode || gameState !== 'playing' || paused || score + mistakes === 0) return;
   if (collisionPending && performance.now() < collisionDeadline) {
     collisionFrame = requestAnimationFrame(checkCollision);
     return;
@@ -374,6 +384,7 @@ function showVictory() {
   victoryPanel.hidden = false;
   status.textContent = '';
   playAgainButton.focus();
+  previewHandle?.refresh();
 }
 
 gameOverOverlay.addEventListener('keydown', event => {
@@ -425,8 +436,9 @@ hero.addEventListener('animationend', event => {
   if (event.animationName === 'cat-melt') showGameOver();
 });
 
-async function restartGame() {
-  if (gameState !== 'lost' && gameState !== 'won') return;
+async function restartGame(options = {}) {
+  const force = options === true || options?.force === true;
+  if (!force && gameState !== 'lost' && gameState !== 'won') return;
   cancelAutoAdvance();
   const previousState = gameState;
   gameState = 'restarting';
@@ -477,6 +489,114 @@ async function restartGame() {
 }
 restartButton.addEventListener('click', restartGame);
 
+function enablePreviewMode() {
+  if (!gameReady) return false;
+  previewMode = true;
+  collisionPending = false;
+  collisionDeadline = 0;
+  if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
+  collisionFrame = null;
+  return true;
+}
+
+function preparePreviewAction() {
+  cancelAutoAdvance();
+  if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
+  collisionFrame = null;
+  collisionPending = false;
+  collisionDeadline = 0;
+  if (meltFallbackTimer !== null) clearTimeout(meltFallbackTimer);
+  meltFallbackTimer = null;
+  resumePlayback = false;
+  if (paused) setPaused(false);
+  stopPlayer();
+}
+
+function setPreviewScore(value) {
+  score = Math.max(0, Math.min(allMemes.length, Math.floor(Number(value) || 0)));
+  scoreLabel.textContent = String(score);
+  previewRepositioning = true;
+  try { towerMotion.setScore(score); }
+  finally { previewRepositioning = false; }
+}
+
+async function previewJumpTo(targetLevel) {
+  if (!previewMode || !gameReady || gameState !== 'playing' || !allMemes.length) return false;
+  const requested = Math.floor(Number(targetLevel));
+  if (!Number.isFinite(requested)) return false;
+  const total = allMemes.length;
+  const target = Math.min(total, requested);
+  if (target <= level) return false;
+  preparePreviewAction();
+  const previousStage = stageForRound(level, total);
+  const targetStage = stageForRound(target, total);
+  if (targetStage !== previousStage) {
+    gameState = 'ascending';
+    pauseButton.disabled = true;
+    status.textContent = `Просмотр: ${STAGES[targetStage].title.toLowerCase()}…`;
+    try {
+      await journey.transitionTo(targetStage);
+    } catch {
+      gameState = 'playing';
+      pauseButton.disabled = false;
+      status.textContent = 'Не удалось загрузить фон для просмотра.';
+      return false;
+    }
+  }
+  setPreviewScore(score + (target - level));
+  level = target - 1;
+  gameState = 'playing';
+  renderRound();
+  return true;
+}
+
+async function previewNextStage() {
+  if (!previewMode || gameState !== 'playing' || !allMemes.length) return false;
+  const total = allMemes.length;
+  if (level >= total) return previewFinish();
+  const currentStage = stageForRound(level, total);
+  for (let next = level + 1; next <= total; next++) {
+    if (stageForRound(next, total) !== currentStage) return previewJumpTo(next);
+  }
+  const jumpedToFinish = await previewJumpTo(total);
+  return jumpedToFinish ? previewFinish() : false;
+}
+
+async function previewFinish() {
+  if (!previewMode || gameState !== 'playing' || level < allMemes.length) return false;
+  preparePreviewAction();
+  const previousScore = score;
+  setPreviewScore(score + 1);
+  gameState = 'ascending';
+  pauseButton.disabled = true;
+  status.textContent = 'Последний рывок — на свободу!';
+  try {
+    await journey.transitionTo(3);
+    showVictory();
+    return true;
+  } catch {
+    gameState = 'playing';
+    pauseButton.disabled = false;
+    setPreviewScore(previousScore);
+    status.textContent = 'Не удалось загрузить фон для просмотра.';
+    return false;
+  }
+}
+
+async function previewNextLevel() {
+  if (!previewMode) return false;
+  if (gameState === 'won' || gameState === 'lost') return previewRestart();
+  if (gameState !== 'playing' || !allMemes.length) return false;
+  if (level >= allMemes.length) return previewFinish();
+  return previewJumpTo(level + 1);
+}
+
+async function previewRestart() {
+  if (!previewMode || gameState === 'restarting' || gameState === 'ascending') return false;
+  await restartGame({ force: true });
+  return gameState === 'playing';
+}
+
 async function init() {
   try {
     status.textContent = 'Загружаем мемы…';
@@ -487,6 +607,13 @@ async function init() {
     roundGenerator = createRoundGenerator(allMemes);
     await journey.init();
     gameReady = true;
+    previewHandle = installPreviewMode({
+      onNextLevel: previewNextLevel,
+      onNextStage: previewNextStage,
+      onRestart: previewRestart,
+      getStatus: () => levelLabel.textContent,
+    });
+    if (previewHandle) enablePreviewMode();
     renderRound();
   } catch {
     status.textContent = 'Не удалось загрузить мемы. Обнови страницу и попробуй снова.';

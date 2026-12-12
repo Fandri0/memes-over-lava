@@ -27,7 +27,7 @@ async function setup() {
   const document = { body: new Element(), hidden: false, createElement: () => new Element(), addEventListener: (name, fn) => documentListeners.set(name, fn), querySelector: s => { if (!elements.has(s)) elements.set(s, new Element()); return elements.get(s); } };
   const answers = Array.from({ length: 4 }, () => new Element());
   document.querySelectorAll = () => answers;
-  const journey = { setCameraOffset() {}, init: async () => {}, reset: async () => { moves.push('reset'); }, transitionTo: async stage => { if (failTransition) throw new Error('test network failure'); moves.push(stage); } };
+  const journey = { setCameraOffset() {}, setRound() {}, init: async () => {}, reset: async () => { moves.push('reset'); }, transitionTo: async stage => { if (failTransition) throw new Error('test network failure'); moves.push(stage); } };
   let towerScore = 0;
   const towerMotion = { setScore: value => { towerScore = value; }, reset: () => { towerScore = 0; }, getMetrics: () => ({ blockHeight: 38, cameraOffset: 0 }) };
   const store = new Map();
@@ -36,7 +36,7 @@ async function setup() {
   const window = { addEventListener() {}, setTimeout: setTimer, clearTimeout: clearTimer, matchMedia: () => ({ matches: false }) };
   const context = {
     document, window, createRoundGenerator, stageForRound, STAGES, createJourney: () => journey, createTowerMotion: () => towerMotion,
-    installLavaEffects() {}, installCaveLife() {}, installHeroAnimation: () => ({ destroy() {} }),
+    installLavaEffects() {}, installCaveLife() {}, installHeroAnimation: () => ({ destroy() {} }), installPreviewMode: () => null,
     requestAnimationFrame: fn => { frames.set(++frameId, fn); return frameId; }, cancelAnimationFrame: id => frames.delete(id),
     setTimeout: setTimer, clearTimeout: clearTimer, performance: { now: () => now },
     localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) },
@@ -44,7 +44,7 @@ async function setup() {
     Audio: class { currentTime = 0; duration = 4; paused = true; preload = ''; addEventListener() {} load() {} pause() { this.paused = true; } play() { this.paused = false; return Promise.resolve(); } },
   };
   const source = fs.readFileSync('src/game.js', 'utf8').replace(/^import .*;\r?\n/gm, '');
-  vm.runInNewContext(source + '\n globalThis.gameTest = { get level(){return level}, get state(){return gameState}, get target(){return currentRound.target.id}, get score(){return score}, get ready(){return gameReady}, selectAnswer, advanceRound, restartGame, setPaused, beginMelting, showGameOver };', context);
+  vm.runInNewContext(source + '\n globalThis.gameTest = { get level(){return level}, get state(){return gameState}, get target(){return currentRound.target.id}, get score(){return score}, get ready(){return gameReady}, get preview(){return previewMode}, selectAnswer, advanceRound, restartGame, setPaused, beginMelting, showGameOver, enablePreviewMode, previewJumpTo, previewNextLevel, previewNextStage, previewFinish, previewRestart };', context);
   await new Promise(resolve => setImmediate(resolve));
   const api = context.gameTest;
   function runFrame() {
@@ -212,6 +212,44 @@ test('wrong final answer waits for collision check; a surviving cat can finish, 
   await h.api.restartGame();
   assert.equal(h.api.state, 'playing');
   assert.equal(h.api.level, 1);
+});
+
+test('preview mode fast-forwards levels, locations and the finish, then restarts', async () => {
+  const h = await setup();
+  assert.equal(h.api.preview, false);
+  assert.equal(h.api.enablePreviewMode(), true);
+  assert.equal(h.api.preview, true);
+
+  await h.api.previewJumpTo(17);
+  assert.equal(h.api.level, 17);
+  assert.equal(h.api.score, 16);
+  assert.equal(h.api.state, 'playing');
+  assert.deepEqual(h.moves, [1]);
+
+  await h.api.previewNextStage();
+  assert.equal(h.api.level, 34);
+  assert.equal(h.api.score, 33);
+  assert.deepEqual(h.moves, [1, 2]);
+
+  await h.api.previewNextStage();
+  assert.equal(h.api.level, 50);
+  assert.equal(h.api.score, 50);
+  assert.equal(h.api.state, 'won');
+  assert.deepEqual(h.moves, [1, 2, 3]);
+
+  assert.equal(await h.api.previewNextStage(), false);
+  assert.equal(h.api.state, 'won');
+
+  await h.api.previewRestart();
+  assert.equal(h.api.level, 1);
+  assert.equal(h.api.score, 0);
+  assert.equal(h.api.state, 'playing');
+  assert.equal(h.moves.at(-1), 'reset');
+
+  await h.api.previewNextLevel();
+  assert.equal(h.api.level, 2);
+  assert.equal(h.api.score, 1);
+  assert.deepEqual(h.moves, [1, 2, 3, 'reset']);
 });
 
 

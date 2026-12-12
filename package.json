@@ -4,5 +4,5 @@
   "description": "Мемы над лавой: адаптивная игра с мемами и аудио",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.js", "check": "node --check server.js && node --check src/game.js && node --check src/meme-rounds.js && node --check src/journey.js && node --check src/tower-motion.js", "test": "node --test src/*.test.js" }
+  "scripts": { "start": "node server.js", "check": "node --check server.js && node --check src/game.js && node --check src/meme-rounds.js && node --check src/journey.js && node --check src/tower-motion.js && node --check src/preview.js", "test": "node --test src/*.test.js" }
 }

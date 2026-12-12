@@ -465,8 +465,17 @@ body.paused .lava-art, body.paused .layout::before { animation-play-state: pause
 @media (min-width: 601px) and (min-height: 800px) {
   .answer { min-height: clamp(170px, 22dvh, 216px); }
 }
+.answer-art::before {
+  position: absolute;
+  inset: -14px;
+  content: "";
+  background: var(--meme-image, none) center / cover no-repeat;
+  filter: blur(10px) brightness(.77);
+  pointer-events: none;
+}
 .answer-art img {
   position: absolute;
+  z-index: 1;
   inset: 0;
   display: block;
   width: 100%;
