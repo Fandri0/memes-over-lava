@@ -15,6 +15,7 @@ async function setup() {
   let frameId = 0, timerId = 0, now = 0, failTransition = false;
   let metrics = { blockHeight: 38, initialLavaGap: 400, cameraOffset: 0 };
   const moves = [];
+  let wardrobeClose = null;
   class Element {
     textContent = ''; hidden = false; disabled = false; inert = false; open = false; dataset = {}; children = new Map(); listeners = new Map(); offsetHeight = 100; rect = { top: 1000, height: 80, bottom: 200, width: 400 };
     style = { values: new Map(), setProperty(k, v) { this.values.set(k, v); }, removeProperty(k) { this.values.delete(k); } };
@@ -39,7 +40,7 @@ async function setup() {
   const clearTimer = id => timers.delete(id);
   const window = { addEventListener() {}, setTimeout: setTimer, clearTimeout: clearTimer, matchMedia: () => ({ matches: false }) };
   const context = {
-    document, window, createRoundGenerator, stageForRound, STAGES, createEconomy, isPreviewRequested: () => false, canOfferRescue, rescueDropBlocks, createAds: () => ({ available: () => true, show: async (placement, callback) => callback() }), installWardrobe: () => () => {}, createJourney: () => journey, createTowerMotion: () => towerMotion,
+    document, window, createRoundGenerator, stageForRound, STAGES, createEconomy, isPreviewRequested: () => false, canOfferRescue, rescueDropBlocks, createAds: () => ({ available: () => true, show: async (placement, callback) => callback() }), installWardrobe: () => onClose => { wardrobeClose = onClose; }, createJourney: () => journey, createTowerMotion: () => towerMotion,
     installLavaEffects() {}, installCaveLife() {}, installHeroAnimation: () => ({ destroy() {} }), installPreviewMode: () => null,
     requestAnimationFrame: fn => { frames.set(++frameId, fn); return frameId; }, cancelAnimationFrame: id => frames.delete(id),
     setTimeout: setTimer, clearTimeout: clearTimer, performance: { now: () => now },
@@ -48,7 +49,7 @@ async function setup() {
     Audio: class { currentTime = 0; duration = 4; paused = true; preload = ''; addEventListener() {} load() {} pause() { this.paused = true; } play() { this.paused = false; return Promise.resolve(); } },
   };
   const source = fs.readFileSync('src/game.js', 'utf8').replace(/^import .*;\r?\n/gm, '');
-  vm.runInNewContext(source + '\n globalThis.gameTest = { get level(){return level}, get state(){return gameState}, get target(){return currentRound.target.id}, get score(){return score}, get ready(){return gameReady}, get preview(){return previewMode}, get rescueInProgress(){return rescueInProgress}, get rescueDialog(){return rescueDialog}, eco, offerRescue, selectAnswer, advanceRound, restartGame, setPaused, beginMelting, showGameOver, enablePreviewMode, previewJumpTo, previewNextLevel, previewNextStage, previewFinish, previewRestart };', context);
+  vm.runInNewContext(source + '\n globalThis.gameTest = { get level(){return level}, get state(){return gameState}, get target(){return currentRound.target.id}, get score(){return score}, get ready(){return gameReady}, get preview(){return previewMode}, get rescueInProgress(){return rescueInProgress}, get rescueDialog(){return rescueDialog}, get overlay(){return overlay}, eco, offerRescue, selectAnswer, advanceRound, restartGame, setPaused, beginMelting, showGameOver, enablePreviewMode, previewJumpTo, previewNextLevel, previewNextStage, previewFinish, previewRestart };', context);
   await new Promise(resolve => setImmediate(resolve));
   const api = context.gameTest;
   function runFrame() {
@@ -74,7 +75,7 @@ async function setup() {
     await new Promise(resolve => setImmediate(resolve));
   }
   function dispatchDocument(name) { documentListeners.get(name)?.(); }
-  return { api, elements, moves, answers, document, dispatchDocument, elapse, setMetrics: value => { metrics = value; }, get towerScore() { return towerScore; }, correct: () => { api.selectAnswer(answers.find(a => a.dataset.memeId === api.target)); settleCollision(); }, failTransition: v => { failTransition = v; }, settleCollision };
+  return { api, elements, moves, answers, document, dispatchDocument, elapse, click: selector => elements.get(selector)?.listeners.get('click')?.(), closeWardrobe: () => wardrobeClose(), setMetrics: value => { metrics = value; }, get towerScore() { return towerScore; }, correct: () => { api.selectAnswer(answers.find(a => a.dataset.memeId === api.target)); settleCollision(); }, failTransition: v => { failTransition = v; }, settleCollision };
 }
 
 test('only correct answers grow the tower and score; every answer raises lava once', async () => {
@@ -99,6 +100,47 @@ test('only correct answers grow the tower and score; every answer raises lava on
   assert.equal(h.api.score, 2);
   assert.equal(h.towerScore, 2);
   assert.ok(Math.abs(lavaRise() - (2 * 34.8 + 72)) < 1e-9);
+});
+
+test('a mistake highlights every answer; a correct guess highlights only the target', async () => {
+  const h = await setup();
+  const target = h.answers.find(a => a.dataset.memeId === h.api.target);
+  const chosenWrong = h.answers.find(a => a !== target);
+  h.api.selectAnswer(chosenWrong);
+  assert.equal(target.classList.contains('correct'), true);
+  assert.equal(h.answers.filter(a => a.classList.contains('correct')).length, 1);
+  assert.equal(chosenWrong.classList.contains('selected'), true);
+  assert.equal(chosenWrong.classList.contains('wrong'), true);
+  assert.equal(h.answers.filter(a => a.classList.contains('wrong')).length, 3);
+  assert.equal(h.elements.get('#pause').disabled, true);
+  assert.equal(h.elements.get('#shop').disabled, true);
+  h.settleCollision();
+  assert.equal(h.elements.get('#pause').disabled, false);
+  assert.equal(h.elements.get('#shop').disabled, false);
+  assert.equal(h.answers.filter(a => a.classList.contains('selected')).length, 1);
+  await h.api.advanceRound();
+  assert.equal(h.answers.filter(a => a.classList.contains('correct') || a.classList.contains('wrong') || a.classList.contains('selected')).length, 0);
+  const nextTarget = h.answers.find(a => a.dataset.memeId === h.api.target);
+  h.api.selectAnswer(nextTarget);
+  assert.equal(h.answers.filter(a => a.classList.contains('correct')).length, 1);
+  assert.equal(h.answers.filter(a => a.classList.contains('wrong')).length, 0);
+  assert.equal(h.answers.filter(a => a.classList.contains('selected')).length, 1);
+});
+
+test('HUD shop pauses without the pause menu and resumes the same game on close', async () => {
+  const h = await setup();
+  const shop = h.elements.get('#shop');
+  assert.equal(shop.disabled, false);
+  h.click('#shop');
+  assert.equal(h.api.state, 'playing');
+  assert.equal(h.elements.get('.layout').inert, true);
+  assert.equal(shop.disabled, true);
+  assert.equal(h.api.overlay.classList.contains('hidden'), true);
+  h.closeWardrobe();
+  assert.equal(h.elements.get('.layout').inert, false);
+  assert.equal(shop.disabled, false);
+  assert.equal(h.api.overlay.classList.contains('hidden'), true);
+  assert.equal(h.api.level, 1);
 });
 
 test('legacy tower metrics use finite geometry fallback and the game continues after one mistake', async () => {

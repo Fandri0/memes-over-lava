@@ -279,17 +279,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .answer:hover { transform: translateY(-2px); }
 .answer:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--cream-shadow); }
-.answer.selected { border-color: var(--lilac); box-shadow: 0 0 0 2px #7547d94d, 0 4px 0 #5e3bb0; }
-.answer.selected::after {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 14px;
-  height: 14px;
-  background: var(--lilac);
-  clip-path: polygon(50% 0, 63% 31%, 100% 20%, 76% 50%, 100% 80%, 63% 69%, 50% 100%, 37% 69%, 0 80%, 24% 50%, 0 20%, 37% 31%);
-  content: "";
-}
 .answer-art {
   position: absolute;
   inset: 5px;
@@ -300,6 +289,35 @@ button, a { -webkit-tap-highlight-color: transparent; }
   border-radius: 12px;
   background: #eee5ff;
 }
+.answer:is(.correct, .wrong) .answer-art::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+.answer.correct .answer-art::after { background: #00eb537d; }
+.answer.wrong .answer-art::after { background: #ff153f78; }
+.answer.correct::after, .answer.wrong::after {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  width: clamp(30px, 8vw, 42px);
+  height: clamp(30px, 8vw, 42px);
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  font: 900 clamp(20px, 6vw, 28px)/1 system-ui;
+  text-shadow: 0 1px 3px #000;
+  content: "✓";
+  background: #078b36;
+  box-shadow: 0 2px 6px #0009;
+}
+.answer.wrong::after { content: "×"; background: #c4112b; }
+.answer.wrong:not(.selected)::after { border-color: transparent; }
 .answer-art svg { width: 30px; height: 30px; color: #8d78ba; stroke-width: 1.6; }
 
 .pause-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: #302044a8; }
@@ -486,10 +504,6 @@ body.paused .lava-art, body.paused .layout::before { animation-play-state: pause
   object-position: center;
 }
 [data-menu-palette] .answers .answer-art { background: #302044; }
-[data-menu-palette] .answer.correct { border-color: #3c8b47; box-shadow: 0 0 0 3px #d4ffb2, 0 4px 0 #34703b; }
-[data-menu-palette] .answer.wrong { border-color: #ad3b55; box-shadow: 0 0 0 3px #ffd4dc, 0 4px 0 #873044; }
-[data-menu-palette] .answer.correct::after { background: #d4ffb2; }
-[data-menu-palette] .answer.wrong::after { background: #ffd4dc; }
 .answer:disabled { cursor: default; }
 .answer:disabled:hover { transform: none; }
 .audio-heading { flex-wrap: wrap; }

@@ -15,6 +15,7 @@ const replayButton = document.querySelector('#replay');
 const timeLabel = document.querySelector('#time');
 const barsRoot = document.querySelector('#waveform');
 const pauseButton = document.querySelector('#pause');
+const shopButton = document.querySelector('#shop');
 const answers = [...document.querySelectorAll('.answer')];
 const status = document.querySelector('#game-status');
 const feedback = document.querySelector('#feedback');
@@ -74,8 +75,14 @@ barsRoot.setAttribute('aria-valuemax', String(durationFallback));
 answers.forEach(button => { button.setAttribute('aria-pressed', 'false'); button.disabled = true; });
 playButton.disabled = true;
 replayButton.disabled = true;
-pauseButton.disabled = true;
 
+function syncHudAvailability() {
+  const unavailable = !gameReady || paused || gameState !== 'playing' || collisionPending || rescueInProgress;
+  pauseButton.disabled = unavailable;
+  shopButton.disabled = unavailable;
+}
+
+syncHudAvailability();
 function formatTime(seconds) {
   const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
@@ -174,7 +181,7 @@ function renderRound() {
   });
   playButton.disabled = false;
   replayButton.disabled = false;
-  pauseButton.disabled = false;
+  syncHudAvailability();
   status.textContent = '';
   paintPlayer();
   if (!previewMode) playButton.focus();
@@ -185,17 +192,17 @@ function renderRound() {
 function selectAnswer(button) {
   if (paused || rescueInProgress || answered || gameState !== 'playing' || !currentRound || button?.disabled) return;
   answered = true;
+  const isCorrect = button.dataset.memeId === currentRound.target.id;
   stopPlayer();
   answers.forEach(answer => {
     const correct = answer.dataset.memeId === currentRound.target.id;
     const selected = answer === button;
     answer.classList.toggle('selected', selected);
     answer.classList.toggle('correct', correct);
-    answer.classList.toggle('wrong', selected && !correct);
+    answer.classList.toggle('wrong', !isCorrect && !correct);
     answer.setAttribute('aria-pressed', String(selected));
     answer.disabled = true;
   });
-  const isCorrect = button.dataset.memeId === currentRound.target.id;
   const earned = eco.answer(level, isCorrect) || 0;
   const answerFrozen = freezeAnswers > 0;
   if (answerFrozen) {
@@ -218,7 +225,7 @@ function selectAnswer(button) {
   renderPowerAvailability();
   updateWorldPosition();
   collisionPending = true;
-  pauseButton.disabled = true;
+  syncHudAvailability();
   collisionDeadline = performance.now() + 780;
   if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
   scheduleCollisionCheck();
@@ -259,7 +266,7 @@ async function advanceRound() {
   gameState = 'ascending';
   stopPlayer();
   resumePlayback = false;
-  pauseButton.disabled = true;
+  syncHudAvailability();
   status.textContent = finished ? 'Последний рывок — на свободу!' : `Поднимаемся: ${STAGES[stage].title.toLowerCase()}…`;
   try {
     await journey.transitionTo(stage);
@@ -271,7 +278,7 @@ async function advanceRound() {
     }
   } catch {
     gameState = 'playing';
-    pauseButton.disabled = false;
+    syncHudAvailability();
     status.textContent = 'Не удалось загрузить следующий фон. Повторяем через несколько секунд…';
     queueAutoAdvance(3000);
     if (score + mistakes > 0) scheduleCollisionCheck();
@@ -289,7 +296,7 @@ recordLabel.textContent = String(getRecord());
 
 const overlay = document.createElement('div');
 overlay.className = 'pause-overlay hidden';
-overlay.innerHTML = '<section class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 id="pause-title">Пауза</h2><p data-economy-balance></p><button class="resume-btn">Продолжить</button><button type="button" data-wardrobe>Гардероб</button><button type="button" data-fifty>50/50 · 30 🐟</button><button type="button" data-freeze>Заморозить · 75 🐟</button></section>';
+overlay.innerHTML = '<section class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 id="pause-title">Пауза</h2><p data-economy-balance></p><button class="resume-btn">Продолжить</button><button type="button" data-fifty>50/50 · 30 🐟</button><button type="button" data-freeze>Заморозить · 75 🐟</button></section>';
 document.body.append(overlay);
 const resumeButton = overlay.querySelector('.resume-btn');
 const layout = document.querySelector('.layout');
@@ -325,19 +332,24 @@ function updateWorldPosition() {
 installLavaEffects(layout);
 installCaveLife(layout);
 heroAnimationHandle = installHeroAnimation(hero);
-function setPaused(value) {
+function setPaused(value, showPauseMenu = true) {
   if (paused === value || gameState !== 'playing' || (value && collisionPending)) return;
   if (value) previousFocus = document.activeElement;
   paused = value;
   document.body.classList.toggle('paused', paused);
-  overlay.classList.toggle('hidden', !paused);
-  if (paused) { const balance=overlay.querySelector('[data-economy-balance]'); if(balance) balance.textContent = `🐟 ${eco.profile.balance}`; renderPowerAvailability(); }
+  overlay.classList.toggle('hidden', !paused || !showPauseMenu);
+  if (paused && showPauseMenu) {
+    const balance = overlay.querySelector('[data-economy-balance]');
+    if (balance) balance.textContent = `🐟 ${eco.profile.balance}`;
+    renderPowerAvailability();
+  }
   layout.inert = paused;
+  syncHudAvailability();
   if (paused) {
     cancelAutoAdvance();
     resumePlayback = !audio.paused;
     stopPlayer();
-    resumeButton.focus();
+    if (showPauseMenu) resumeButton.focus();
   } else {
     previousFocus?.focus();
     if (resumePlayback && !answered) startPlayer();
@@ -347,8 +359,13 @@ function setPaused(value) {
   }
 }
 pauseButton.addEventListener('click', () => setPaused(true));
+shopButton.addEventListener('click', () => {
+  if (shopButton.disabled) return;
+  setPaused(true, false);
+  openWardrobe(() => setPaused(false));
+});
 resumeButton.addEventListener('click', () => setPaused(false));
-overlay.querySelector('[data-wardrobe]').addEventListener('click', () => openWardrobe());
+
 overlay.querySelector('[data-fifty]').addEventListener('click', () => { if (!paused || answered || fiftyUsed || !eco.spend(30)) return; fiftyUsed=true; answers.filter(a => a.dataset.memeId !== currentRound?.target.id && !a.disabled).slice(0, 2).forEach(a => { a.disabled=true; a.setAttribute('aria-disabled','true'); }); renderPowerAvailability(); });
 overlay.querySelector('[data-freeze]').addEventListener('click', () => {
   if (!paused || answered || freezeAnswers > 0 || !eco.spend(75)) return;
@@ -382,7 +399,7 @@ function ensureEconomySummary(root) {
 
   summary = document.createElement('div');
   summary.className = 'economy-summary';
-  summary.innerHTML = '<p data-run-total></p><button type="button" data-double>Удвоить за рекламу</button><button type="button" data-wardrobe>Гардероб</button>';
+  summary.innerHTML = '<p data-run-total></p><button type="button" data-double>Удвоить за рекламу</button><button type="button" data-wardrobe>Магазин</button>';
   root.append(summary);
   summary.querySelector('[data-double]').addEventListener('click', async () => {
     const button = summary.querySelector('[data-double]');
@@ -452,7 +469,7 @@ function checkCollision() {
   }
   if (collisionPending) {
     collisionPending = false;
-    pauseButton.disabled = false;
+    syncHudAvailability();
   }
 }
 
@@ -483,6 +500,7 @@ function showVictory() {
   cancelAutoAdvance();
   eco.win();
   gameState = 'won';
+  syncHudAvailability();
   collisionPending = false;
   if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
   collisionFrame = null;
@@ -521,7 +539,16 @@ function offerRescue() {
       if (!ads.available()) rescueDialog.querySelector('[data-end]').click();
     });
   }
-  rescuePreviousState=gameState; gameState='rescuing'; rescueInProgress=true; rescueDisabledAnswers=answers.map(a=>a.disabled); cancelAutoAdvance(); if(collisionFrame!==null) cancelAnimationFrame(collisionFrame); collisionFrame=null; stopPlayer(); answers.forEach(a=>a.disabled=true); pauseButton.disabled=true;
+  rescuePreviousState = gameState;
+  gameState = 'rescuing';
+  rescueInProgress = true;
+  rescueDisabledAnswers = answers.map(a => a.disabled);
+  cancelAutoAdvance();
+  if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
+  collisionFrame = null;
+  stopPlayer();
+  answers.forEach(a => { a.disabled = true; });
+  syncHudAvailability();
   rescueDialog.querySelector('[data-rescue-remaining]').textContent=`Осталось ${allMemes.length-level} вопросов`;
   const adButton=rescueDialog.querySelector('[data-ad]'); adButton.hidden=!ads.available();
   const coinButton=rescueDialog.querySelector('[data-coins]'); coinButton.hidden=eco.profile.balance < 100;
@@ -541,7 +568,8 @@ function acceptRescue() {
   const currentGap = rect.top + rect.height * .18 - (hero.getBoundingClientRect().bottom - 6);
   lavaDrop += rescueDropBlocks(metrics.blockHeight, currentGap, 2);
   layout.classList.add('resetting-lava'); updateWorldPosition(); void layout.offsetHeight; layout.classList.remove('resetting-lava');
-  collisionPending=false; pauseButton.disabled=false;
+  collisionPending = false;
+  syncHudAvailability();
   if(answered) queueAutoAdvance();
   else { answers.forEach((a,i)=>{a.disabled=rescueDisabledAnswers[i]; if(!a.disabled) a.removeAttribute('aria-disabled');}); if(!previewMode) playButton.focus(); }
   scheduleCollisionCheck();
@@ -565,7 +593,7 @@ function beginMelting() {
   answers.forEach(button => { button.disabled = true; });
   playButton.disabled = true;
   replayButton.disabled = true;
-  pauseButton.disabled = true;
+  syncHudAvailability();
   status.textContent = 'Лава добралась до котёнка…';
   hero.classList.add('hero-melting');
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -577,6 +605,7 @@ function showGameOver() {
   if (meltFallbackTimer !== null) clearTimeout(meltFallbackTimer);
   meltFallbackTimer = null;
   gameState = 'lost';
+  syncHudAvailability();
   hero.classList.remove('hero-melting');
   hero.classList.add('hero-melted');
   gameOverOverlay.querySelector('#game-over-score').textContent = String(score);
@@ -687,13 +716,13 @@ async function previewJumpTo(targetLevel) {
   const targetStage = stageForRound(target, total);
   if (targetStage !== previousStage) {
     gameState = 'ascending';
-    pauseButton.disabled = true;
+    syncHudAvailability();
     status.textContent = `Просмотр: ${STAGES[targetStage].title.toLowerCase()}…`;
     try {
       await journey.transitionTo(targetStage);
     } catch {
       gameState = 'playing';
-      pauseButton.disabled = false;
+      syncHudAvailability();
       status.textContent = 'Не удалось загрузить фон для просмотра.';
       return false;
     }
@@ -723,7 +752,7 @@ async function previewFinish() {
   const previousScore = score;
   setPreviewScore(score + 1);
   gameState = 'ascending';
-  pauseButton.disabled = true;
+  syncHudAvailability();
   status.textContent = 'Последний рывок — на свободу!';
   try {
     await journey.transitionTo(3);
@@ -731,7 +760,7 @@ async function previewFinish() {
     return true;
   } catch {
     gameState = 'playing';
-    pauseButton.disabled = false;
+    syncHudAvailability();
     setPreviewScore(previousScore);
     status.textContent = 'Не удалось загрузить фон для просмотра.';
     return false;

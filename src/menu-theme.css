@@ -134,16 +134,16 @@
 
 [data-menu-palette] .answer:active { box-shadow: 0 1px 0 var(--depth); }
 
-[data-menu-palette] .answer.selected {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px #fff8ef, 0 4px 0 var(--depth);
+[data-menu-palette] .answer.correct {
+  background-color: #00dc59;
+  border-color: #c5ffd7;
+  box-shadow: 0 0 0 2px #fff8ef, 0 0 20px 7px #24ff70b8, 0 5px 0 #087b35;
 }
 
-[data-menu-palette] .answer.selected::after {
-  top: 10px;
-  right: 10px;
-  background: #fff8ef;
-  filter: drop-shadow(0 1px 1px var(--ink));
+[data-menu-palette] .answer.wrong {
+  background-color: #ff263f;
+  border-color: #ffd0d5;
+  box-shadow: 0 0 0 2px #ffd0d5, 0 0 14px 4px #ff263f9c, 0 5px 0 #9c1425;
 }
 
 [data-menu-palette] .lava-footer span {

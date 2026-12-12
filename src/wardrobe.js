@@ -11,8 +11,8 @@ export function installWardrobe(eco, ads) {
 
   const dialog = document.createElement('dialog');
   dialog.className = 'wardrobe-dialog';
-  dialog.setAttribute('aria-label', 'Гардероб и полянка');
-  dialog.innerHTML = `<div class="wardrobe-shell"><header class="wardrobe-head"><div><span class="wardrobe-kicker">ТВОЯ КОЛЛЕКЦИЯ</span><h2>Гардероб</h2></div><div class="wardrobe-wallet" aria-live="polite">🐟 <b data-balance>0</b></div><button class="wardrobe-close" type="button" aria-label="Закрыть гардероб" data-focus-key="close">×</button></header><nav class="wardrobe-tabs" aria-label="Разделы"></nav><main class="wardrobe-content"><section class="wardrobe-showcase"><div class="wardrobe-scene"><div class="wardrobe-sun"></div><div class="wardrobe-cloud cloud-one"></div><div class="wardrobe-cloud cloud-two"></div><div class="wardrobe-grass"></div><div class="wardrobe-platform"><span class="platform-spark">✦</span></div><div class="wardrobe-scene-cat"></div><div class="wardrobe-decor-layer"></div><div class="wardrobe-preview"></div></div><div class="wardrobe-selected"><h3 data-selected-name></h3><p data-item-copy></p><button class="wardrobe-action" type="button" data-focus-key="action"></button></div><div class="wardrobe-status" role="status" aria-live="polite"></div></section><section class="wardrobe-shop"><div class="shop-heading"><div><h3 data-section-title>Коллекция</h3><p>Собирай своё уютное место ✨</p></div></div><div class="wardrobe-grid"></div><div class="wardrobe-gifts"><button type="button" data-daily>🎁 Ежедневный подарок <b>+50</b></button><button type="button" data-adgift>▶ Подарок за видео <b>+50</b></button></div><p class="wardrobe-storage" hidden>Прогресс сохранится только до закрытия страницы.</p></section></main></div>`;
+  dialog.setAttribute('aria-label', 'Магазин');
+  dialog.innerHTML = `<div class="wardrobe-shell"><header class="wardrobe-head"><div><span class="wardrobe-kicker">ТВОЯ КОЛЛЕКЦИЯ</span><h2>Магазин</h2></div><div class="wardrobe-wallet" aria-live="polite">🐟 <b data-balance>0</b></div><button class="wardrobe-close" type="button" aria-label="Закрыть магазин" data-focus-key="close">×</button></header><nav class="wardrobe-tabs" aria-label="Разделы"></nav><main class="wardrobe-content"><section class="wardrobe-showcase"><div class="wardrobe-scene"><div class="wardrobe-sun"></div><div class="wardrobe-cloud cloud-one"></div><div class="wardrobe-cloud cloud-two"></div><div class="wardrobe-grass"></div><div class="wardrobe-platform"><span class="platform-spark">✦</span></div><div class="wardrobe-scene-cat"></div><div class="wardrobe-decor-layer"></div><div class="wardrobe-preview"></div></div><div class="wardrobe-selected"><h3 data-selected-name></h3><p data-item-copy></p><button class="wardrobe-action" type="button" data-focus-key="action"></button></div><div class="wardrobe-status" role="status" aria-live="polite"></div></section><section class="wardrobe-shop"><div class="shop-heading"><div><h3 data-section-title>Коллекция</h3><p>Собирай своё уютное место ✨</p></div></div><div class="wardrobe-grid"></div><div class="wardrobe-gifts"><button type="button" data-daily>🎁 Ежедневный подарок <b>+50</b></button><button type="button" data-adgift>▶ Подарок за видео <b>+50</b></button></div><p class="wardrobe-storage" hidden>Прогресс сохранится только до закрытия страницы.</p></section></main></div>`;
   document.body.append(dialog);
 
   const $ = selector => dialog.querySelector(selector);
@@ -236,10 +236,22 @@ export function installWardrobe(eco, ads) {
     showStatus(ok ? 'Подарок получен! +50 🐟' : 'Видео недоступно. Попробуй позже.');
     render();
   }
-  function close() { if (dialog.open) dialog.close(); }
+  function close() {
+    if (!busy && dialog.open) dialog.close();
+  }
   $('.wardrobe-close').addEventListener('click', close);
   dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
-  dialog.addEventListener('close', () => { clearTimeout(statusTimer); preview.replaceChildren(); if (previousFocus?.isConnected) previousFocus.focus(); previousFocus = null; });
+  let onClose = null;
+  dialog.addEventListener('close', () => {
+    if (busy || dialog.open) return;
+    clearTimeout(statusTimer);
+    preview.replaceChildren();
+    if (previousFocus?.isConnected) previousFocus.focus();
+    previousFocus = null;
+    const callback = onClose;
+    onClose = null;
+    callback?.();
+  });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
     if (confirmId) { confirmId = null; confirmationBalance = null; render(); return; }
@@ -248,7 +260,8 @@ export function installWardrobe(eco, ads) {
   eco.subscribe?.(() => { syncHero(); if (dialog.open) render(); });
   syncHero();
   render();
-  return function openWardrobe() {
+  return function openWardrobe(onCloseCallback) {
+    onClose = typeof onCloseCallback === 'function' ? onCloseCallback : null;
     previousFocus = document.activeElement;
     selected = null; tab = 'hero'; confirmId = null; confirmationBalance = null;
     render();
