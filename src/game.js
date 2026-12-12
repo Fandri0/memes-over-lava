@@ -3,8 +3,12 @@ import { installCaveLife } from './cave-life.js';
 import { installHeroAnimation } from './hero-animation.js';
 import { createRoundGenerator } from './meme-rounds.js';
 import { createJourney, stageForRound, STAGES } from './journey.js';
-import { createTowerMotion } from './tower-motion.js';
-import { installPreviewMode } from './preview.js';
+import { createTowerMotion } from './tower-motion.js?v=lava-2';
+import { installPreviewMode, isPreviewRequested } from './preview.js';
+import { createEconomy } from './economy.js';
+import { createAds } from './rewarded-ads.js';
+import { installWardrobe } from './wardrobe.js';
+import { canOfferRescue, rescueDropBlocks } from './rescue.js';
 
 const playButton = document.querySelector('#play');
 const replayButton = document.querySelector('#replay');
@@ -18,6 +22,7 @@ const levelLabel = document.querySelector('#level');
 const scoreLabel = document.querySelector('#score');
 const recordLabel = document.querySelector('#record');
 const durationFallback = 6;
+const economyHud=document.createElement('span'); economyHud.className='economy-hud'; economyHud.dataset.economyHud=''; economyHud.setAttribute('aria-label','Баланс рыбок'); economyHud.textContent='🐟 0'; document.querySelector('.hud-stats')?.append(economyHud);
 let roundGenerator;
 let allMemes = [];
 let gameState = 'playing';
@@ -42,7 +47,13 @@ let frame = null;
 let autoNextFrame = null;
 let nextRoundAt = 0;
 const ROUND_RESULT_DELAY = 1400;
+const WRONG_ANSWER_LAVA_FRACTION = 0.18;
+const CORRECT_ANSWER_LAVA_RESERVE_FRACTION = 0.008;
 let duration = durationFallback;
+const eco = createEconomy(isPreviewRequested());
+const ads = createAds();
+const openWardrobe = installWardrobe(eco, ads);
+let lavaDrop = 0, freezeAnswers = 0, freezeCorrectAnswers = 0, freezeWrongAnswers = 0, rescueDialog, rescueInProgress = false, rescueAdInProgress = false, doubleAdInProgress = false, fiftyUsed = false, rescuePreviousState = 'playing', rescueDisabledAnswers = [];
 const hero = document.querySelector('.hero');
 const lavaLayer = document.querySelector('.lava-layer');
 const audio = new Audio();
@@ -93,7 +104,7 @@ function tick() {
   else frame = null;
 }
 function startPlayer() {
-  if (paused || answered || gameState !== 'playing' || !currentRound) return;
+  if (paused || rescueInProgress || answered || gameState !== 'playing' || !currentRound) return;
   const targetId = currentRound.target.id;
   if (audio.error) audio.load();
   if (audio.ended) audio.currentTime = 0;
@@ -134,6 +145,7 @@ function renderRound() {
   level += 1;
   journey.setRound(level, allMemes.length);
   answered = false;
+  fiftyUsed = false;
   duration = currentRound.target.duration;
   audio.pause();
   audio.src = `/${currentRound.target.audio.replace(/^\//, '')}`;
@@ -156,6 +168,7 @@ function renderRound() {
     button.setAttribute('aria-label', meme.title);
     button.dataset.memeId = meme.id;
     button.disabled = false;
+    button.removeAttribute('aria-disabled');
     button.classList.remove('selected', 'correct', 'wrong');
     button.setAttribute('aria-pressed', 'false');
   });
@@ -165,11 +178,12 @@ function renderRound() {
   status.textContent = '';
   paintPlayer();
   if (!previewMode) playButton.focus();
+  renderEconomy();
   previewHandle?.refresh();
 }
 
 function selectAnswer(button) {
-  if (paused || answered || gameState !== 'playing' || !currentRound) return;
+  if (paused || rescueInProgress || answered || gameState !== 'playing' || !currentRound || button?.disabled) return;
   answered = true;
   stopPlayer();
   answers.forEach(answer => {
@@ -182,18 +196,26 @@ function selectAnswer(button) {
     answer.disabled = true;
   });
   const isCorrect = button.dataset.memeId === currentRound.target.id;
+  const earned = eco.answer(level, isCorrect) || 0;
+  const answerFrozen = freezeAnswers > 0;
+  if (answerFrozen) {
+    if (isCorrect) freezeCorrectAnswers += 1;
+    else freezeWrongAnswers += 1;
+    freezeAnswers -= 1;
+  }
   if (isCorrect) {
     score += 1;
     scoreLabel.textContent = String(score);
     towerMotion.setScore(score);
-    feedback.textContent = `Верно! Это «${currentRound.target.title}». Башня +1 блок.`;
+    feedback.textContent = `Верно! Это «${currentRound.target.title}». Башня +1 блок.${earned ? ` +${earned} 🐟` : ''}`;
     feedback.classList.add('is-correct');
-    if (score > getRecord()) saveRecord(score);
+    if (!previewMode && score > getRecord()) saveRecord(score);
   } else {
     mistakes += 1;
-    feedback.textContent = `Неверно. Правильный ответ: «${currentRound.target.title}». Лава поднялась!`;
+    feedback.textContent = `Неверно. Правильный ответ: «${currentRound.target.title}».${answerFrozen ? '' : ' Лава поднялась!'}`;
     feedback.classList.add('is-wrong');
   }
+  renderPowerAvailability();
   updateWorldPosition();
   collisionPending = true;
   pauseButton.disabled = true;
@@ -267,17 +289,36 @@ recordLabel.textContent = String(getRecord());
 
 const overlay = document.createElement('div');
 overlay.className = 'pause-overlay hidden';
-overlay.innerHTML = '<section class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="pause-mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 5v14M16 5v14"/></svg></div><h2 id="pause-title">Пауза</h2><p>Продолжим, когда будешь готов</p><button class="resume-btn">Продолжить</button></section>';
+overlay.innerHTML = '<section class="pause-dialog" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 id="pause-title">Пауза</h2><p data-economy-balance></p><button class="resume-btn">Продолжить</button><button type="button" data-wardrobe>Гардероб</button><button type="button" data-fifty>50/50 · 30 🐟</button><button type="button" data-freeze>Заморозить · 75 🐟</button></section>';
 document.body.append(overlay);
 const resumeButton = overlay.querySelector('.resume-btn');
 const layout = document.querySelector('.layout');
 const journey = createJourney(layout);
 const towerMotion = createTowerMotion(layout, updateWorldPosition);
+let fallbackLavaGapCache = null;
 function updateWorldPosition() {
-  const { blockHeight, cameraOffset } = towerMotion.getMetrics();
+  const metrics = towerMotion.getMetrics() || {};
+  const blockHeight = Number.isFinite(metrics.blockHeight) && metrics.blockHeight > 0 ? metrics.blockHeight : 38;
+  const cameraOffset = Number.isFinite(metrics.cameraOffset) ? metrics.cameraOffset : 0;
+  let initialLavaGap = metrics.initialLavaGap;
+  if (!Number.isFinite(initialLavaGap) || initialLavaGap <= 0) {
+    const layoutRect = layout.getBoundingClientRect();
+    const cacheKey = `${layoutRect.width}:${layoutRect.height}`;
+    if (fallbackLavaGapCache?.key === cacheKey) initialLavaGap = fallbackLavaGapCache.gap;
+    else {
+      const lavaArt = document.querySelector('.lava-art');
+      const heroBottom = hero.getBoundingClientRect().bottom;
+      const screenLift = Number.isFinite(metrics.screenLift) ? metrics.screenLift : 0;
+      const measuredGap = layoutRect.bottom - 0.82 * lavaArt.offsetHeight - (heroBottom + screenLift - 6);
+      initialLavaGap = Number.isFinite(measuredGap) && measuredGap > 0 ? measuredGap : 10 * blockHeight;
+      fallbackLavaGapCache = { key: cacheKey, gap: initialLavaGap };
+    }
+  }
   if (!previewRepositioning) {
-    const lavaRise = (score + mistakes) * blockHeight * .55 - cameraOffset;
-    layout.style.setProperty('--lava-rise', `${lavaRise}px`);
+    const correctAnswerRise = Math.max(0, blockHeight - initialLavaGap * CORRECT_ANSWER_LAVA_RESERVE_FRACTION);
+    const wrongAnswerRise = initialLavaGap * WRONG_ANSWER_LAVA_FRACTION;
+    const lavaRise = (score - freezeCorrectAnswers) * correctAnswerRise + (mistakes - freezeWrongAnswers) * wrongAnswerRise - lavaDrop * blockHeight - cameraOffset;
+    layout.style.setProperty('--lava-rise', `${Number.isFinite(lavaRise) ? lavaRise : 0}px`);
   }
   journey.setCameraOffset(cameraOffset);
 }
@@ -290,6 +331,7 @@ function setPaused(value) {
   paused = value;
   document.body.classList.toggle('paused', paused);
   overlay.classList.toggle('hidden', !paused);
+  if (paused) { const balance=overlay.querySelector('[data-economy-balance]'); if(balance) balance.textContent = `🐟 ${eco.profile.balance}`; renderPowerAvailability(); }
   layout.inert = paused;
   if (paused) {
     cancelAutoAdvance();
@@ -306,11 +348,75 @@ function setPaused(value) {
 }
 pauseButton.addEventListener('click', () => setPaused(true));
 resumeButton.addEventListener('click', () => setPaused(false));
+overlay.querySelector('[data-wardrobe]').addEventListener('click', () => openWardrobe());
+overlay.querySelector('[data-fifty]').addEventListener('click', () => { if (!paused || answered || fiftyUsed || !eco.spend(30)) return; fiftyUsed=true; answers.filter(a => a.dataset.memeId !== currentRound?.target.id && !a.disabled).slice(0, 2).forEach(a => { a.disabled=true; a.setAttribute('aria-disabled','true'); }); renderPowerAvailability(); });
+overlay.querySelector('[data-freeze]').addEventListener('click', () => {
+  if (!paused || answered || freezeAnswers > 0 || !eco.spend(75)) return;
+  freezeAnswers = 3;
+  renderPowerAvailability();
+  setPaused(false);
+});
+function renderPowerAvailability() {
+  const fifty = overlay.querySelector('[data-fifty]');
+  const freeze = overlay.querySelector('[data-freeze]');
+  if (fifty) fifty.disabled = answered || fiftyUsed || eco.profile.balance < 30;
+  if (freeze) {
+    freeze.disabled = answered || freezeAnswers > 0 || eco.profile.balance < 75;
+    freeze.textContent = `Заморозить · 75 🐟 (осталось ${freezeAnswers})`;
+  }
+}
+function renderEconomy() { const n = document.querySelector('[data-economy-hud]'); if (n) n.textContent = `🐟 ${eco.profile.balance}`; const balance=overlay?.querySelector('[data-economy-balance]'); if(balance) balance.textContent=`🐟 ${eco.profile.balance}`; updateUpgradeAvailability(); renderPowerAvailability(); }
+function updateUpgradeAvailability() {
+  for (const root of [victoryPanel, gameOverOverlay]) {
+    if (!root) continue;
+    const summary = root.querySelector('.economy-summary');
+    if (!summary) continue;
+    const double = summary.querySelector('[data-double]');
+    const show = eco.persistent && !eco.preview && !previewMode;
+    if (double) double.hidden = !show || eco.run.doubled || eco.run.total <= 0 || !ads.available();
+  }
+}
+function ensureEconomySummary(root) {
+  let summary = root.querySelector('.economy-summary');
+  if (summary) return summary;
+
+  summary = document.createElement('div');
+  summary.className = 'economy-summary';
+  summary.innerHTML = '<p data-run-total></p><button type="button" data-double>Удвоить за рекламу</button><button type="button" data-wardrobe>Гардероб</button>';
+  root.append(summary);
+  summary.querySelector('[data-double]').addEventListener('click', async () => {
+    const button = summary.querySelector('[data-double]');
+    if (button.disabled || doubleAdInProgress || !ads.available()) return;
+
+    doubleAdInProgress = true;
+    button.disabled = true;
+    restartButton.disabled = true;
+    playAgainButton.disabled = true;
+    try {
+      await ads.show('double', () => eco.double());
+    } finally {
+      doubleAdInProgress = false;
+      button.disabled = false;
+      restartButton.disabled = false;
+      playAgainButton.disabled = false;
+      updateEconomySummary(root, root === victoryPanel);
+    }
+  });
+  summary.querySelector('[data-wardrobe]').addEventListener('click', () => openWardrobe());
+  return summary;
+}
+function updateEconomySummary(root, won = false) {
+  const summary = ensureEconomySummary(root);
+  const run = eco.run;
+  summary.querySelector('[data-run-total]').textContent = `Ответы ${run.answers} · Серии ${run.series} · Выход ${won ? run.bonus : 0} · Итого ${run.total} 🐟${run.rescued ? ' · Со спасением' : ''}`;
+  updateUpgradeAvailability();
+}
+eco.subscribe?.(renderEconomy);
 document.addEventListener('keydown', event => {
-  if (event.repeat || gameState !== 'playing') return;
+  if (event.repeat || gameState !== 'playing' || document.querySelector('dialog[open]')) return;
   if (event.key === 'Escape') { event.preventDefault(); setPaused(!paused); return; }
   if (paused) {
-    if (event.key === 'Tab') { event.preventDefault(); resumeButton.focus(); }
+    if (event.key === 'Tab') { event.preventDefault(); const focusables=[...overlay.querySelectorAll('button:not(:disabled)')]; const i=focusables.indexOf(document.activeElement); focusables[(i+(event.shiftKey?-1:1)+focusables.length)%focusables.length]?.focus(); }
     return;
   }
   if (event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
@@ -331,7 +437,7 @@ function scheduleCollisionCheck() {
 
 function checkCollision() {
   collisionFrame = null;
-  if (!gameReady || previewMode || gameState !== 'playing' || paused || score + mistakes === 0) return;
+  if (!gameReady || previewMode || gameState !== 'playing' || rescueInProgress || paused || score + mistakes === 0) return;
   if (collisionPending && performance.now() < collisionDeadline) {
     collisionFrame = requestAnimationFrame(checkCollision);
     return;
@@ -340,6 +446,7 @@ function checkCollision() {
   const surfaceY = lavaRect.top + lavaRect.height * 0.18;
   const heroBottom = hero.getBoundingClientRect().bottom - 6;
   if (surfaceY <= heroBottom) {
+    if (canOfferRescue({ rescued: eco.run.rescued, answered, remaining: allMemes.length - level, collision: true, hasCoins: eco.profile.balance >= 100, hasAd: ads.available() }) && !rescueInProgress) { offerRescue(); return; }
     beginMelting();
     return;
   }
@@ -350,7 +457,7 @@ function checkCollision() {
 }
 
 window.addEventListener('resize', () => {
-  if (gameState !== 'playing' || paused || !gameReady || score + mistakes === 0) return;
+  if (gameState !== 'playing' || paused || rescueInProgress || !gameReady || score + mistakes === 0) return;
   scheduleCollisionCheck();
 }, { passive: true });
 lavaLayer.addEventListener('transitionend', event => {
@@ -374,6 +481,7 @@ playAgainButton.addEventListener('click', restartGame);
 
 function showVictory() {
   cancelAutoAdvance();
+  eco.win();
   gameState = 'won';
   collisionPending = false;
   if (collisionFrame !== null) cancelAnimationFrame(collisionFrame);
@@ -381,19 +489,63 @@ function showVictory() {
   layout.classList.add('is-won');
   levelLabel.textContent = `${allMemes.length} / ${allMemes.length} · Свобода!`;
   victoryPanel.querySelector('#victory-score').textContent = `Все ${allMemes.length} мемов пройдены. Угадано: ${score} из ${allMemes.length}.`;
+  renderEconomy();
+  updateEconomySummary(victoryPanel, true);
   victoryPanel.hidden = false;
   status.textContent = '';
   playAgainButton.focus();
   previewHandle?.refresh();
 }
 
-gameOverOverlay.addEventListener('keydown', event => {
-  if (event.key === 'Tab') {
-    event.preventDefault();
-    restartButton.focus();
-  }
+for (const resultRoot of [gameOverOverlay, victoryPanel]) resultRoot.addEventListener('keydown', event => {
+  if (event.key !== 'Tab') return;
+  const dialogRoot=resultRoot===gameOverOverlay ? gameOverOverlay.querySelector('.pause-dialog') : victoryPanel;
+  const focusables=[...dialogRoot.querySelectorAll('button:not(:disabled)')].filter(button=>!button.hidden);
+  if (!focusables.length) return;
+  const index=focusables.indexOf(document.activeElement);
+  event.preventDefault();
+  const next=(index+(event.shiftKey?-1:1)+focusables.length)%focusables.length;
+  focusables[next].focus();
 });
 
+function offerRescue() {
+  if (!rescueDialog) {
+    rescueDialog = document.createElement('dialog'); rescueDialog.className='rescue-dialog';
+    rescueDialog.innerHTML='<h2>Лава догнала котика!</h2><p data-rescue-remaining></p><div class="rescue-actions"><button data-ad>▶ Спасти за рекламу</button><button data-coins>Спасти за 100 🐟</button><button data-end>Завершить забег</button></div>';
+    document.body.append(rescueDialog);
+    rescueDialog.querySelector('[data-end]').addEventListener('click', () => { rescueDialog.close(); rescueInProgress=false; gameState=rescuePreviousState; beginMelting(); });
+    rescueDialog.querySelector('[data-coins]').addEventListener('click', () => { if (eco.rescue(false)) acceptRescue(); });
+    rescueDialog.querySelector('[data-ad]').addEventListener('click', async () => { if (!ads.available() || rescueAdInProgress) return; rescueAdInProgress=true; const button=rescueDialog.querySelector('[data-ad]'); button.disabled=true; try { const ok=await ads.show('rescue',()=>eco.rescue(true)); if(ok && eco.run.rescued) acceptRescue(); } finally { rescueAdInProgress=false; button.disabled=false; } });
+    rescueDialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      if (!ads.available()) rescueDialog.querySelector('[data-end]').click();
+    });
+  }
+  rescuePreviousState=gameState; gameState='rescuing'; rescueInProgress=true; rescueDisabledAnswers=answers.map(a=>a.disabled); cancelAutoAdvance(); if(collisionFrame!==null) cancelAnimationFrame(collisionFrame); collisionFrame=null; stopPlayer(); answers.forEach(a=>a.disabled=true); pauseButton.disabled=true;
+  rescueDialog.querySelector('[data-rescue-remaining]').textContent=`Осталось ${allMemes.length-level} вопросов`;
+  const adButton=rescueDialog.querySelector('[data-ad]'); adButton.hidden=!ads.available();
+  const coinButton=rescueDialog.querySelector('[data-coins]'); coinButton.hidden=eco.profile.balance < 100;
+  if (!ads.available() && eco.profile.balance < 100) {
+    rescueInProgress = false;
+    gameState = rescuePreviousState;
+    beginMelting();
+    return;
+  }
+  rescueDialog.showModal();
+  rescueDialog.querySelector(eco.profile.balance >= 100 ? '[data-coins]' : '[data-ad]').focus();
+}
+function acceptRescue() {
+  if (rescueDialog?.open) rescueDialog.close(); rescueInProgress=false; gameState='playing';
+  const metrics = towerMotion.getMetrics();
+  const rect = layout.querySelector('.lava-art').getBoundingClientRect();
+  const currentGap = rect.top + rect.height * .18 - (hero.getBoundingClientRect().bottom - 6);
+  lavaDrop += rescueDropBlocks(metrics.blockHeight, currentGap, 2);
+  layout.classList.add('resetting-lava'); updateWorldPosition(); void layout.offsetHeight; layout.classList.remove('resetting-lava');
+  collisionPending=false; pauseButton.disabled=false;
+  if(answered) queueAutoAdvance();
+  else { answers.forEach((a,i)=>{a.disabled=rescueDisabledAnswers[i]; if(!a.disabled) a.removeAttribute('aria-disabled');}); if(!previewMode) playButton.focus(); }
+  scheduleCollisionCheck();
+}
 function beginMelting() {
   if (gameState !== 'playing') return;
   cancelAutoAdvance();
@@ -430,6 +582,7 @@ function showGameOver() {
   gameOverOverlay.querySelector('#game-over-score').textContent = String(score);
   layout.inert = true;
   gameOverOverlay.classList.remove('hidden');
+  updateEconomySummary(gameOverOverlay.querySelector('.pause-dialog'), false);
   restartButton.focus();
 }
 hero.addEventListener('animationend', event => {
@@ -438,6 +591,7 @@ hero.addEventListener('animationend', event => {
 
 async function restartGame(options = {}) {
   const force = options === true || options?.force === true;
+  if (doubleAdInProgress || rescueAdInProgress || rescueInProgress || gameState === 'rescuing') return;
   if (!force && gameState !== 'lost' && gameState !== 'won') return;
   cancelAutoAdvance();
   const previousState = gameState;
@@ -471,6 +625,7 @@ async function restartGame(options = {}) {
   resumePlayback = false;
   document.body.classList.remove('paused');
   score = 0;
+  eco.reset(); lavaDrop=0; freezeAnswers=0; freezeCorrectAnswers=0; freezeWrongAnswers=0;
   level = 0;
   mistakes = 0;
   answered = false;

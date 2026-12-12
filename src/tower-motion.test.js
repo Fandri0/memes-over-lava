@@ -6,6 +6,8 @@ function fixture() {
   let blockHeight = 38;
   let baseHeroTop = 150;
   let hudBottom = 60;
+  let layoutBottom = 900;
+  let lavaHeight = 100;
   const wrap = { style: {}, get offsetHeight() { return 152; } };
   const blocks = [];
   function block() {
@@ -26,13 +28,14 @@ function fixture() {
     ResizeObserver: class { observe() {} disconnect() {} },
     removeEventListener() {},
   };
-  const hero = { getBoundingClientRect: () => ({ top: baseHeroTop + Number.parseFloat((wrap.style.translate || '0px 0px').split(' ')[1]) }) };
+  const hero = { getBoundingClientRect: () => { const top = baseHeroTop + Number.parseFloat((wrap.style.translate || '0px 0px').split(' ')[1]); return { top, bottom: top + 40 }; } };
   const hud = { getBoundingClientRect: () => ({ bottom: hudBottom }) };
-  const nodes = { '.tower-wrap': wrap, '#blocks': tower, '.hero': hero, '.hud': hud };
-  const layout = { ownerDocument: { defaultView: view }, querySelector: selector => nodes[selector], getBoundingClientRect: () => ({ height: 900 }) };
+  const lavaArt = { get offsetHeight() { return lavaHeight; } };
+  const nodes = { '.tower-wrap': wrap, '#blocks': tower, '.hero': hero, '.hud': hud, '.lava-art': lavaArt };
+  const layout = { ownerDocument: { defaultView: view }, querySelector: selector => nodes[selector], getBoundingClientRect: () => ({ height: 900, bottom: layoutBottom }) };
   let changes = 0;
   const motion = createTowerMotion(layout, () => changes++);
-  return { motion, blocks, tower, wrap, get changes() { return changes; }, resize() { blockHeight = 31; baseHeroTop = 130; hudBottom = 48; } };
+  return { motion, blocks, tower, wrap, get changes() { return changes; }, resize() { blockHeight = 31; baseHeroTop = 130; hudBottom = 48; layoutBottom = 850; lavaHeight = 120; } };
 }
 
 test('correct answers add blocks, then camera follows without letting the cat cross HUD', () => {
@@ -42,11 +45,13 @@ test('correct answers add blocks, then camera follows without letting the cat cr
   assert.equal(f.blocks.length, 5);
   assert.equal(f.motion.getMetrics().screenLift, 38);
   assert.equal(f.motion.getMetrics().cameraOffset, 0);
+  const initialGap = f.motion.getMetrics().initialLavaGap;
   f.motion.setScore(50);
   const metrics = f.motion.getMetrics();
   assert.equal(f.blocks.length, 54);
   assert.equal(metrics.screenLift, 78);
   assert.equal(metrics.screenLift + metrics.cameraOffset, 50 * 38);
+  assert.equal(metrics.initialLavaGap, initialGap, 'tower growth must not shift the initial lava gap');
   for (let n = 0; n < 5; n++) f.motion.refresh();
   assert.equal(f.motion.getMetrics().safeScreenLift, 78, 'refresh must not drift after moving the cat');
   f.motion.reset();
@@ -63,6 +68,7 @@ test('viewport changes retain score and recompute physical height and camera off
   const metrics = f.motion.getMetrics();
   assert.equal(metrics.score, 10);
   assert.equal(metrics.blockHeight, 31);
+  assert.equal(metrics.initialLavaGap, 850 - 0.82 * 120 - (130 + 40 - 70 + 70 - 6));
   assert.equal(metrics.towerWorld, 310);
   assert.equal(metrics.screenLift + metrics.cameraOffset, 310);
   assert.ok(metrics.screenLift <= metrics.safeScreenLift);

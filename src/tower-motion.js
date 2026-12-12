@@ -6,6 +6,7 @@ function noopMotion() {
   const metrics = {
     score: 0,
     blockHeight: DEFAULT_BLOCK_HEIGHT,
+    initialLavaGap: DEFAULT_BLOCK_HEIGHT * 10,
     towerWorld: 0,
     safeScreenLift: 0,
     screenLift: 0,
@@ -79,6 +80,7 @@ export function createTowerMotion(layout, onChange = () => {}) {
     const heroRect = hero.getBoundingClientRect();
     const hudRect = hud.getBoundingClientRect();
     const layoutRect = layout.getBoundingClientRect();
+    const lavaArt = layout.querySelector('.lava-art');
     const cssBlockHeight = Number.parseFloat(view.getComputedStyle(tower).getPropertyValue('--block-height'));
     const measuredBlockHeight = tower.querySelector('.tower-block')?.getBoundingClientRect().height;
 
@@ -88,6 +90,13 @@ export function createTowerMotion(layout, onChange = () => {}) {
     const heroTopAtRest = heroRect.top + renderedLift;
     safeScreenLift = Math.max(0, heroTopAtRest - hudRect.bottom - HUD_GAP);
 
+    const lavaHeight = lavaArt?.offsetHeight;
+    const initialLavaGap = Number.isFinite(layoutRect.bottom)
+      && Number.isFinite(lavaHeight)
+      && Number.isFinite(heroRect.bottom)
+      ? layoutRect.bottom - 0.82 * lavaHeight - (heroRect.bottom + renderedLift - 6)
+      : blockHeight * 10;
+
     const towerWorld = score * blockHeight;
     screenLift = Math.min(towerWorld, safeScreenLift);
     cameraOffset = Math.max(0, towerWorld - screenLift);
@@ -96,6 +105,7 @@ export function createTowerMotion(layout, onChange = () => {}) {
     return {
       score,
       blockHeight,
+      initialLavaGap,
       towerWorld,
       safeScreenLift,
       screenLift,
@@ -112,6 +122,7 @@ export function createTowerMotion(layout, onChange = () => {}) {
     const next = calculateMetrics();
     const changed = force
       || Math.abs(next.blockHeight - previous.blockHeight) > TRANSITION_EPSILON
+      || Math.abs(next.initialLavaGap - previous.initialLavaGap) > TRANSITION_EPSILON
       || Math.abs(next.safeScreenLift - previous.safeScreenLift) > TRANSITION_EPSILON
       || Math.abs(next.cameraOffset - previous.cameraOffset) > TRANSITION_EPSILON
       || Math.abs(next.layoutHeight - previous.layoutHeight) > TRANSITION_EPSILON

@@ -1,0 +1,175 @@
+/* Economy UI follows the game's carved-stone cards and saturated button palette. */
+.economy-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.economy-hud span { display: inline; }
+.hud-stats .economy-hud {
+  min-height: 36px;
+  align-items: center;
+  padding: 4px 10px;
+  border: var(--outline);
+  border-radius: 14px;
+  background: var(--cream);
+  box-shadow: 0 3px 0 var(--cream-shadow);
+}
+.economy-award { color: #7a4c13; font-weight: 900; }
+
+.economy-summary {
+  margin: .55rem 0 .75rem;
+  padding: .65rem .8rem;
+  border: 2px solid #e8c66c;
+  border-radius: 14px 11px 15px 12px;
+  color: var(--ink);
+  background: linear-gradient(145deg, #fff8df, #ffedb9);
+  box-shadow: inset 0 2px 0 #fff9;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.economy-actions { display: grid; gap: .55rem; margin-top: .8rem; }
+
+/* The extra pause controls share the same sturdy, tactile style as game buttons. */
+.pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]),
+.victory-panel [data-wardrobe],
+.game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]),
+.rescue-actions button,
+.economy-actions button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: var(--outline);
+  border-radius: 14px;
+  color: #fff;
+  background: var(--stone-facets, linear-gradient(145deg, #ad72ff 10%, transparent 10.6%)), linear-gradient(165deg, #9665ec, #6834bf);
+  box-shadow: inset 0 2px 0 #ffffff66, 0 3px 0 #45208a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 850;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: filter 130ms ease, transform 130ms ease, box-shadow 130ms ease;
+}
+.pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]),
+.victory-panel [data-wardrobe],
+.game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]),
+.rescue-actions button,
+.economy-actions button { margin-top: 8px; }
+.pause-dialog [data-fifty],
+.pause-dialog [data-freeze],
+.game-over-overlay .pause-dialog [data-double],
+.victory-panel [data-double],
+.rescue-actions [data-coins] { color: var(--ink); background: linear-gradient(165deg, #fff09a, #ffcb32); box-shadow: inset 0 2px 0 #fff9, 0 3px 0 #a45b18; }
+.pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]):hover,
+.victory-panel [data-wardrobe]:hover,
+.game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]):hover,
+.rescue-actions button:hover,
+.economy-actions button:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]):active,
+.victory-panel [data-wardrobe]:active,
+.game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]):active,
+.rescue-actions button:active,
+.economy-actions button:active { transform: translateY(2px); box-shadow: 0 1px 0 #45208a; }
+.pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]):disabled,
+.victory-panel [data-wardrobe]:disabled,
+.game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]):disabled,
+.rescue-actions button:disabled,
+.economy-actions button:disabled {
+  filter: grayscale(.45);
+  opacity: .58;
+  cursor: not-allowed;
+  transform: none;
+}
+.pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]):focus-visible,
+.victory-panel [data-wardrobe]:focus-visible,
+.game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]):focus-visible,
+.rescue-actions button:focus-visible,
+.economy-actions button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pause-dialog [data-economy-balance] {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fff0bd;
+  font-size: 15px;
+  font-weight: 900;
+}
+.pause-dialog .resume-btn,
+.victory-panel .resume-btn,
+.game-over-overlay .pause-dialog .resume-btn { margin-top: 4px; }
+
+.rescue-dialog {
+  width: min(calc(100% - 32px), 430px);
+  max-width: 430px;
+  max-height: min( calc(100dvh - 24px), 540px );
+  padding: clamp(16px, 4vw, 24px);
+  overflow: auto;
+  border: var(--outline);
+  border-radius: 22px 17px 23px 18px;
+  color: var(--ink);
+  background: var(--stone-facets-light, linear-gradient(145deg, #fff 10%, transparent 10.6%)), var(--cream);
+  box-shadow: 0 6px 0 var(--cream-shadow), 0 14px 34px #21162b55;
+}
+.rescue-dialog::backdrop { background: #21162bbd; }
+.rescue-dialog h2 { margin: 0 0 8px; font-size: clamp(20px, 5vw, 25px); line-height: 1.15; }
+.rescue-dialog p { margin: 0 0 14px; font-weight: 650; line-height: 1.45; }
+.rescue-actions { display: grid; gap: 2px; }
+.rescue-actions [data-ad] { color: #173a3b; background: linear-gradient(165deg, #a5f2e4, #42c9bd); box-shadow: inset 0 2px 0 #fff9, 0 3px 0 #16877e; }
+.rescue-actions [data-end] { color: var(--ink); background: linear-gradient(165deg, #f1e7ff, #d9c5fa); box-shadow: inset 0 2px 0 #fff9, 0 3px 0 #8262b2; }
+
+.victory-panel { z-index: 5; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.victory-panel .economy-summary { margin: .4rem 0 .55rem; }
+.victory-panel .resume-btn { min-height: 44px; }
+.pause-overlay:not(.hidden) { overflow-y: auto; overscroll-behavior: contain; }
+.pause-overlay .pause-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.game-over-overlay .pause-dialog .economy-summary { margin-top: .35rem; }
+[hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  .hud-stats .economy-hud { min-height: 34px; padding: 3px 8px; font-size: 12px; border-radius: 13px; }
+  .economy-summary { padding: .55rem .65rem; font-size: 12px; }
+  .victory-panel { padding: 12px 14px; }
+}
+@media (max-width: 380px) {
+  .hud-stats .economy-hud { display: none; }
+}
+@media (max-height: 600px) {
+  .economy-summary { padding: .4rem .55rem; margin: .3rem 0; line-height: 1.3; }
+  .victory-panel { padding: 10px 12px; }
+  .victory-panel h2 { margin-bottom: 4px; font-size: 18px; }
+  .victory-panel p { margin-bottom: 6px; }
+  .victory-panel .resume-btn,
+  .victory-panel [data-wardrobe],
+  .game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]) { min-height: 38px; }
+  .victory-panel :is([data-wardrobe], .resume-btn),
+  .game-over-overlay .pause-dialog :is([data-wardrobe], [data-double], .resume-btn) { margin-top: 4px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .economy-hud { font-size: 12px; }
+  .pause-overlay { padding: 8px; }
+  .pause-overlay .pause-dialog { padding: 14px; }
+  .pause-dialog h2 { margin-bottom: 5px; }
+  .pause-dialog p { margin-bottom: 8px; }
+  .pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]) { min-height: 38px; margin-top: 5px; padding-block: 5px; }
+  .victory-panel { top: max(48px, 8%); width: min(66%, 340px); padding: 8px 12px; }
+  .layout.is-won .victory-panel { max-height: calc(100dvh - 140px); }
+}
+@media (max-width: 600px) and (max-height: 500px) and (orientation: landscape) {
+  .hud-stats .economy-hud { display: none; }
+  .victory-panel { width: min(66%, 340px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pause-dialog :is([data-wardrobe], [data-fifty], [data-freeze]),
+  .victory-panel [data-wardrobe],
+  .game-over-overlay .pause-dialog :is([data-wardrobe], [data-double]),
+  .rescue-actions button,
+  .economy-actions button { transition: none; }
+}

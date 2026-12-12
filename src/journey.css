@@ -35,12 +35,68 @@
 .layout.is-won .controls, .layout.is-won .tower, .layout.is-won .lava-layer,
 .layout.is-won .lava-fx, .layout.is-won .cave-life, .layout.is-won .lava-footer,
 .layout.is-won .pause-btn, .layout.is-won::before { display: none; }
-.layout.is-won .playfield { position: static; }
-.layout.is-won .tower-wrap { top: 76%; }
+.layout.is-won .playfield {
+  position: absolute;
+  inset: 0;
+  grid-area: auto;
+  z-index: 2;
+  pointer-events: none;
+}
+.layout.is-won .tower-wrap {
+  position: absolute;
+  top: auto;
+  right: auto;
+  bottom: max(9dvh, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 6;
+  width: 138px;
+  margin: 0;
+  /* tower-motion.js sets inline translate while the tower is moving. */
+  translate: none !important;
+  transform: translateX(-50%);
+  transition: none;
+  animation: none;
+}
+.layout.is-won .tower-wrap::before {
+  content: "";
+  position: absolute;
+  right: 12%;
+  bottom: 1%;
+  left: 12%;
+  height: 12%;
+  border-radius: 50%;
+  background: #241424;
+  filter: blur(7px);
+  opacity: 0.3;
+  z-index: -1;
+}
+.layout.is-won .hero {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 144;
+  transform: none;
+  filter: drop-shadow(0 3px 2px #24142480);
+}
+@media (max-width: 600px) {
+  .layout.is-won .victory-panel { top: max(56px, 10%); width: min(90%, 360px); padding: 14px 18px; }
+  .layout.is-won .tower-wrap { width: 120px; }
+}
 @media (max-height: 500px) {
   .victory-panel { top: 55px; padding: 10px 16px; }
   .victory-panel h2 { font-size: 20px; }
   .victory-panel p { margin-bottom: 8px; }
+  .layout.is-won .victory-panel { top: max(48px, 8%); width: min(74%, 360px); padding: 8px 14px; }
+  .layout.is-won .victory-panel h2 { margin-bottom: 4px; font-size: 18px; }
+  .layout.is-won .victory-panel p { margin-bottom: 6px; }
+  .layout.is-won .victory-panel .resume-btn { min-height: 40px; }
+  .layout.is-won .tower-wrap { width: 92px; bottom: max(4px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 500px) and (max-width: 600px) {
+  .layout.is-won .victory-panel { width: min(66%, 340px); }
+  .layout.is-won .tower-wrap { width: 84px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .layout.is-ascending .tower-wrap { animation: none; }
